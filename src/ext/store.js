@@ -21,6 +21,8 @@ export const KEYS = Object.freeze({
   presets: "presets",
   /** The GitHub sync connection, with its token. Never in a backup or a sync file. */
   sync: "sync",
+  /** When the filters last changed on any device. Sync keeps the newer filters. */
+  criteriaChangedAt: "criteriaChangedAt",
 });
 
 /**
@@ -55,8 +57,23 @@ export function createStore(area, clock = defaultClock) {
     return stored ? normalizeCriteria(stored) : emptyCriteria();
   }
 
-  async function setCriteria(criteria) {
-    await area.set({ [KEYS.criteria]: normalizeCriteria(criteria) });
+  /**
+   * @param {any} criteria
+   * @param {string} [changedAt] When they changed. Now, unless sync brings
+   *   in filters that changed on another device.
+   */
+  async function setCriteria(criteria, changedAt = clock.now()) {
+    await area.set({ [KEYS.criteria]: normalizeCriteria(criteria), [KEYS.criteriaChangedAt]: changedAt });
+  }
+
+  /** @returns {Promise<string|null>} */
+  async function getCriteriaChangedAt() {
+    return read(KEYS.criteriaChangedAt, null);
+  }
+
+  /** Dates the last backup, for a backup made outside exportBackup. */
+  async function markBackedUp(at) {
+    await area.set({ [KEYS.settings]: { ...(await getSettings()), lastBackupAt: at } });
   }
 
   /** @returns {Promise<CardList[]>} */
@@ -130,7 +147,7 @@ export function createStore(area, clock = defaultClock) {
   /** A backup for the user to keep. It dates the last backup. */
   async function exportBackup() {
     const backup = await exportAll();
-    await area.set({ [KEYS.settings]: { ...(await getSettings()), lastBackupAt: backup.exportedAt } });
+    await markBackedUp(backup.exportedAt);
     return backup;
   }
 
@@ -174,7 +191,10 @@ export function createStore(area, clock = defaultClock) {
       [KEYS.deletions]: data.deletions ?? [],
       [KEYS.settings]: { ...withoutCriteria(data.settings), lastChangeAt: clock.now() },
     };
-    if (mode === "replace") items[KEYS.criteria] = normalizeCriteria(data.settings.lastCriteria);
+    if (mode === "replace") {
+      items[KEYS.criteria] = normalizeCriteria(data.settings.lastCriteria);
+      items[KEYS.criteriaChangedAt] = clock.now();
+    }
     await area.set(items);
   }
 
@@ -211,7 +231,7 @@ export function createStore(area, clock = defaultClock) {
   }
 
   return {
-    getCriteria, setCriteria, getLists, saveList, deleteList, getHistory, addHistory,
+    getCriteria, setCriteria, getCriteriaChangedAt, markBackedUp, getLists, saveList, deleteList, getHistory, addHistory,
     getSettings, getAll, exportAll, exportBackup, importBackup,
     // For the sync cycle in src/lib/sync-cycle.js, with the names it uses.
     collect: getAll, writeSynced, getSyncState, saveSyncState, clearSyncState,
