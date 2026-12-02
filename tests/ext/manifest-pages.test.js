@@ -23,6 +23,13 @@ test("the manifest asks only for storage and Scryfall", () => {
   assert.deepEqual(manifest.host_permissions, ["https://api.scryfall.com/*"]);
 });
 
+test("only src/lib/github.js sends requests to GitHub", () => {
+  for (const f of CODE) {
+    if (f === "src/lib/github.js") continue;
+    assert.doesNotMatch(read(f), /\bfetch\(.*GITHUB_API|api\.github\.com\/(repos|user)/, f);
+  }
+});
+
 test("only src/lib/scryfall.js names the Scryfall API", () => {
   for (const f of CODE) {
     if (f === "src/lib/scryfall.js" || f === "src/lib/config.js") continue;
@@ -31,7 +38,8 @@ test("only src/lib/scryfall.js names the Scryfall API", () => {
 });
 
 test("no code sets User-Agent", () => {
-  for (const f of CODE) assert.doesNotMatch(read(f), /User-Agent/i, f);
+  // A header key, or a Headers set or append call. Comments may name it.
+  for (const f of CODE) assert.doesNotMatch(read(f), /["']User-Agent["']\s*[:,]/i, f);
 });
 
 test("every relative import points to a file that exists", () => {
