@@ -1,0 +1,176 @@
+/* Identity tint palettes. The new tab page sets data-tint on <html> from
+ * the card's color identity, and the lists page from the list's most common
+ * identity: w, u, b, r, g, m (multicolor), or c (colorless, the default).
+ * Every text color meets WCAG AA (4.5:1) on bg and surface in both modes;
+ * tests/ext/tints.test.js checks it. --glow is only for the halo behind the
+ * card, never for text. */
+
+/* Colorless */
+:root, :root[data-tint="c"] {
+  --bg: #eeeff1;
+  --surface: #fbfbfb;
+  --ink: #171f2b;
+  --muted: #4b5768;
+  --line: #c7cfdb;
+  --accent: #3b4a5e;
+  --on-accent: #f8fafb;
+  --glow: #6486b4;
+}
+
+/* White */
+:root[data-tint="w"] {
+  --bg: #f7f3e8;
+  --surface: #fcfcfa;
+  --ink: #2b2617;
+  --muted: #68604b;
+  --line: #dbd6c7;
+  --accent: #7e641b;
+  --on-accent: #fbfbf8;
+  --glow: #d7af42;
+}
+
+/* Blue */
+:root[data-tint="u"] {
+  --bg: #e7f0f9;
+  --surface: #fafbfd;
+  --ink: #17212b;
+  --muted: #4b5968;
+  --line: #c7d1db;
+  --accent: #174d82;
+  --on-accent: #f8fafb;
+  --glow: #388ce0;
+}
+
+/* Black */
+:root[data-tint="b"] {
+  --bg: #f0edf2;
+  --surface: #fbfbfc;
+  --ink: #24172b;
+  --muted: #5d4b68;
+  --line: #d4c7db;
+  --accent: #533564;
+  --on-accent: #faf8fb;
+  --glow: #9764b4;
+}
+
+/* Red */
+:root[data-tint="r"] {
+  --bg: #f9e9e6;
+  --surface: #fdfafa;
+  --ink: #2b1a17;
+  --muted: #684f4b;
+  --line: #dbcac7;
+  --accent: #822517;
+  --on-accent: #fbf9f8;
+  --glow: #e54b34;
+}
+
+/* Green */
+:root[data-tint="g"] {
+  --bg: #eaf6ee;
+  --surface: #fafcfb;
+  --ink: #172b1e;
+  --muted: #4b6855;
+  --line: #c7dbce;
+  --accent: #247542;
+  --on-accent: #f8fbf9;
+  --glow: #4fc97c;
+}
+
+/* Multicolor */
+:root[data-tint="m"] {
+  --bg: #faf3e5;
+  --surface: #fdfcfa;
+  --ink: #2b2417;
+  --muted: #685d4b;
+  --line: #dbd4c7;
+  --accent: #825b17;
+  --on-accent: #fbfaf8;
+  --glow: #eea62b;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Colorless */
+  :root, :root[data-tint="c"] {
+    --bg: #151719;
+    --surface: #1f2124;
+    --ink: #e9ecf2;
+    --muted: #a8b1bd;
+    --line: #333c47;
+    --accent: #aabacf;
+    --on-accent: #0f1824;
+    --glow: #6486b4;
+  }
+
+  /* White */
+  :root[data-tint="w"] {
+    --bg: #1e1a10;
+    --surface: #292519;
+    --ink: #f2efe9;
+    --muted: #bdb7a8;
+    --line: #474233;
+    --accent: #ebd28e;
+    --on-accent: #241e0f;
+    --glow: #d7af42;
+  }
+
+  /* Blue */
+  :root[data-tint="u"] {
+    --bg: #0f171f;
+    --surface: #18212a;
+    --ink: #e9edf2;
+    --muted: #a8b3bd;
+    --line: #333d47;
+    --accent: #89bdf0;
+    --on-accent: #0f1a24;
+    --glow: #388ce0;
+  }
+
+  /* Black */
+  :root[data-tint="b"] {
+    --bg: #18141a;
+    --surface: #221e25;
+    --ink: #eee9f2;
+    --muted: #b5a8bd;
+    --line: #403347;
+    --accent: #c3a5d5;
+    --on-accent: #1c0f24;
+    --glow: #9764b4;
+  }
+
+  /* Red */
+  :root[data-tint="r"] {
+    --bg: #1f110f;
+    --surface: #2b1a18;
+    --ink: #f2eae9;
+    --muted: #bdaba8;
+    --line: #473633;
+    --accent: #f29688;
+    --on-accent: #24120f;
+    --glow: #e54b34;
+  }
+
+  /* Green */
+  :root[data-tint="g"] {
+    --bg: #121c16;
+    --surface: #1b281f;
+    --ink: #e9f2ec;
+    --muted: #a8bdb0;
+    --line: #33473b;
+    --accent: #96e3b2;
+    --on-accent: #0f2417;
+    --glow: #4fc97c;
+  }
+
+  /* Multicolor */
+  :root[data-tint="m"] {
+    --bg: #20190e;
+    --surface: #2c2417;
+    --ink: #f2eee9;
+    --muted: #bdb5a8;
+    --line: #474033;
+    --accent: #f2cb88;
+    --on-accent: #241c0f;
+    --glow: #eea62b;
+  }
+}

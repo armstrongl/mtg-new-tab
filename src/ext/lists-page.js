@@ -1,12 +1,16 @@
 // The Lists page: make, rename and delete lists, change quantities, export
-// Arena text, and download or import a backup that Cascade also reads.
+// Arena text, download or import a backup that Cascade also reads, and
+// GitHub sync (src/ext/sync-panel.js).
 
-import { FAN_CONTENT_NOTICE } from "../lib/config.js";
-import { arenaText, backupFileName, validateBackup } from "../lib/export.js";
+import { BACKUP_REMINDER_DAYS, FAN_CONTENT_NOTICE } from "../lib/config.js";
+import { arenaText, backupFileName, needsBackupReminder, validateBackup } from "../lib/export.js";
+import { importSummary } from "./backup-info.js";
 import { createList, removeEntry, renameList, sortEntries, totalQuantity, updateEntry } from "../lib/lists.js";
 import { clear, h } from "./dom.js";
 import { MESSAGES, send } from "./messages.js";
-import { createStore } from "./store.js";
+import { createStore, KEYS } from "./store.js";
+import { listTint } from "./tint.js";
+import { mountSyncPanel } from "./sync-panel.js";
 
 const store = createStore(chrome.storage.local);
 const index = document.getElementById("list-index");
@@ -19,7 +23,24 @@ document.getElementById("fan-notice").textContent = FAN_CONTENT_NOTICE;
 /** @type {string|null} */
 let selectedId = new URLSearchParams(location.search).get("list");
 
+/** The last backup date, and a reminder when the lists changed long after it. */
+async function renderBackupWhen() {
+  const el = document.getElementById("backup-when");
+  const settings = await store.getSettings();
+  const remind = needsBackupReminder(settings, Date.now(), BACKUP_REMINDER_DAYS);
+  el.className = remind ? "remind" : "";
+  if (!settings.lastBackupAt) {
+    el.textContent = remind ? "You have no backup yet. Download one, or turn on sync, to keep your lists safe." : "No backup yet.";
+  } else {
+    const when = new Date(settings.lastBackupAt).toLocaleDateString();
+    el.textContent = remind
+      ? `Last backup: ${when}. Your lists changed since then. Download a new backup.`
+      : `Last backup: ${when}.`;
+  }
+}
+
 async function render() {
+  renderBackupWhen();
   const lists = [...(await store.getLists())].sort((a, b) => a.name.localeCompare(b.name));
   if (!lists.some((l) => l.id === selectedId)) selectedId = lists[0]?.id ?? null;
 
@@ -33,16 +54,27 @@ async function render() {
           selectedId = list.id;
           render();
         },
-      }, list.name, h("span", { class: "count" }, String(totalQuantity(list.entries))))));
+      },
+      h("span", { class: "dot", "data-tint": listTint(list), "aria-hidden": "true" }),
+      h("span", { class: "list-name" }, list.name),
+      h("span", { class: "count" }, String(totalQuantity(list.entries))))));
   }
 
   clear(detail);
   const list = lists.find((l) => l.id === selectedId);
+  document.documentElement.dataset.tint = list ? listTint(list) : "c";
   if (!list) {
-    detail.append(h("p", { class: "status" }, "You have no lists yet. Save a card from a new tab, or add a list here."));
+    detail.append(emptyState("You have no lists yet.", "Save a card from a new tab, or add a list here."));
     return;
   }
   renderList(list);
+}
+
+/** An outlined card slot, a short title, and what to do next. */
+function emptyState(title, next) {
+  return h("div", { class: "empty-state" },
+    h("div", { class: "empty-slot", "aria-hidden": "true" }),
+    h("p", {}, h("strong", {}, title), " ", next));
 }
 
 function renderList(list) {
@@ -88,7 +120,7 @@ function renderList(list) {
   );
 
   if (list.entries.length === 0) {
-    detail.append(h("p", { class: "status" }, "No cards yet. Open a new tab and select Save."));
+    detail.append(emptyState("No cards yet.", "Open a new tab and select Save."));
     return;
   }
 
@@ -142,33 +174,34 @@ document.getElementById("export-backup").addEventListener("click", async () => {
   h("a", { href: url, download: backupFileName(backup.exportedAt) }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   backupStatus.textContent = "Backup downloaded.";
+  renderBackupWhen();
 });
 
 /** @type {import("../lib/export.js").Backup|null} */
 let pending = null;
 
+/**
+ * Checks a parsed backup, then asks Merge or Replace.
+ * @param {any} parsed
+ * @param {HTMLElement} statusEl Where to say what is wrong with the file.
+ */
+async function offerImport(parsed, statusEl) {
+  const check = validateBackup(parsed);
+  if (!check.ok) {
+    statusEl.textContent = check.errors.join(" ");
+    return;
+  }
+  pending = check.backup;
+  document.getElementById("import-summary").textContent = importSummary(await store.getAll(), check.backup);
+  importDialog.returnValue = "";
+  importDialog.showModal();
+}
+
 document.getElementById("import-file").addEventListener("change", async (e) => {
   const input = /** @type {HTMLInputElement} */ (e.target);
   const file = input.files?.[0];
   input.value = "";
-  if (!file) return;
-  let parsed;
-  try {
-    parsed = JSON.parse(await file.text());
-  } catch {
-    backupStatus.textContent = "That file isn't a backup. Choose a .json backup from this extension or Cascade.";
-    return;
-  }
-  const check = validateBackup(parsed);
-  if (!check.ok) {
-    backupStatus.textContent = check.errors.join(" ");
-    return;
-  }
-  pending = check.backup;
-  document.getElementById("import-summary").textContent =
-    `The file has ${check.counts.lists} lists and ${check.counts.history} cards in its history.`;
-  importDialog.returnValue = "";
-  importDialog.showModal();
+  if (file) importFile(file);
 });
 
 importDialog.addEventListener("close", async () => {
@@ -179,6 +212,50 @@ importDialog.addEventListener("close", async () => {
   if (mode === "replace") await send({ type: MESSAGES.filtersChanged });
   backupStatus.textContent = mode === "replace" ? "Backup imported. Your data is now the file's data." : "Backup merged.";
   render();
+});
+
+/** Reads a backup file from the computer, then asks Merge or Replace. */
+async function importFile(file) {
+  let parsed;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    backupStatus.textContent = "That file isn't a backup. Choose a .json backup from this extension or Cascade.";
+    return;
+  }
+  offerImport(parsed, backupStatus);
+}
+
+// A backup file dropped anywhere on the page.
+document.addEventListener("dragover", (e) => {
+  if (!e.dataTransfer?.types.includes("Files")) return;
+  e.preventDefault();
+  document.body.classList.add("dropping");
+});
+document.addEventListener("dragleave", (e) => {
+  if (e.relatedTarget === null) document.body.classList.remove("dropping");
+});
+document.addEventListener("drop", (e) => {
+  const file = e.dataTransfer?.files?.[0];
+  document.body.classList.remove("dropping");
+  if (!file) return;
+  e.preventDefault();
+  importFile(file);
+});
+
+// Sync can change the lists from the service worker. Show the new lists.
+let redraw = null;
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local" || !(KEYS.lists in changes)) return;
+  clearTimeout(redraw);
+  redraw = setTimeout(render, 100);
+});
+
+mountSyncPanel({
+  panel: document.getElementById("sync-panel"),
+  statusEl: document.getElementById("sync-status"),
+  offerImport,
+  onListsChanged: render,
 });
 
 render();

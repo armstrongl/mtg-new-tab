@@ -1,16 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-tint="c">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lists · MTG New Tab</title>
+  <link rel="stylesheet" href="tints.css">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="src/ext/lists-page.js"></script>
 </head>
 <body class="lists-page">
   <header class="bar">
-    <h1>Your lists</h1>
-    <nav class="actions"><a class="button" href="newtab.html">Back to cards</a></nav>
+    <div class="bar-start">
+      <span class="brand">MTG New Tab</span>
+      <h1>Your lists</h1>
+    </div>
+    <nav class="actions" aria-label="Pages"><a class="button" href="newtab.html">Back to cards</a></nav>
   </header>
 
   <div class="lists-layout">
@@ -22,15 +26,22 @@
       </form>
       <ul id="list-index" class="list-index"></ul>
 
-      <section class="backup">
-        <h2>Backup</h2>
-        <p>The file works in Cascade too.</p>
+      <section class="backup" aria-labelledby="backup-title">
+        <h2 id="backup-title">Backup</h2>
+        <p id="backup-when"></p>
+        <p>The file works in Cascade too. To import one, select Import backup or drop the file on this page.</p>
         <p class="actions">
           <button type="button" id="export-backup">Download backup</button>
           <label class="button" for="import-file">Import backup</label>
           <input type="file" id="import-file" accept="application/json,.json" hidden>
         </p>
         <p id="backup-status" role="status"></p>
+      </section>
+
+      <section class="sync" aria-labelledby="sync-title">
+        <h2 id="sync-title">Sync with GitHub</h2>
+        <div id="sync-panel"></div>
+        <p id="sync-status" role="status"></p>
       </section>
     </aside>
 

@@ -1,23 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-tint="c">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>New Tab</title>
+  <link rel="stylesheet" href="tints.css">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="src/ext/newtab.js"></script>
 </head>
 <body class="newtab">
   <header class="bar">
-    <p id="summary" class="summary"></p>
-    <nav class="actions">
+    <div class="bar-start">
+      <span class="brand">MTG New Tab</span>
+      <p id="summary" class="summary"></p>
+    </div>
+    <nav class="actions" aria-label="Pages">
       <button type="button" id="filters-button">Filters</button>
       <a class="button" href="lists.html">Lists</a>
     </nav>
   </header>
 
   <main id="card-area" class="card-area" aria-live="polite">
-    <p class="status">Getting a card…</p>
+    <div class="loading">
+      <div class="card-skeleton" aria-hidden="true"></div>
+      <p class="status">Getting a card…</p>
+    </div>
   </main>
 
   <dialog id="filters-dialog" aria-labelledby="filters-title">

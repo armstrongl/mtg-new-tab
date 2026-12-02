@@ -1,0 +1,12 @@
+{
+  "name": "mtg-new-tab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/lib/*.test.js\" \"tests/ext/*.test.js\"",
+    "test:ui": "node --test --test-concurrency=1 \"tests/ui/*.test.js\""
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
