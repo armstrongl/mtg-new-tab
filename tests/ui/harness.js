@@ -10,8 +10,7 @@
 // then `npx playwright install chromium`, then `npm run test:ui`.
 
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
-import { mkdtempSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -29,19 +28,21 @@ const json = (body, status = 200) => ({ status, contentType: "application/json",
 
 /**
  * Starts Chromium with the extension.
- * @param {{cards?: any[], scryfall?: (url: URL) => any, github?: (route: any, url: URL) => any, colorScheme?: "light"|"dark", viewport?: {width: number, height: number}}} [opts]
+ * @param {{cards?: any[], scryfall?: (url: URL) => any, github?: {fetch: (url: string, init: any) => Promise<Response>}, colorScheme?: "light"|"dark", viewport?: {width: number, height: number}}} [opts]
  *   cards: what /cards/random gives, in turn. scryfall: answers any other
- *   API request. github: answers requests to api.github.com.
+ *   API request. github: a fake GitHub (tests/lib/fake-github.js) that
+ *   answers requests to api.github.com.
  */
 export async function launch(opts = {}) {
   const cards = opts.cards ?? ["card-normal", "card-flyer", "card-legendary", "card-transform"].map(fixture);
   const userDataDir = mkdtempSync(join(tmpdir(), "mtg-new-tab-"));
+  const extDir = opts.github ? withGitHubGranted() : ROOT;
   const ctx = await chromium.launchPersistentContext(userDataDir, {
     channel: "chromium",
     headless: true,
     colorScheme: opts.colorScheme ?? "light",
     viewport: opts.viewport ?? { width: 1280, height: 800 },
-    args: [`--disable-extensions-except=${ROOT}`, `--load-extension=${ROOT}`],
+    args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
   });
 
   const log = { scryfall: [], github: [], blocked: [], errors: [] };
@@ -61,10 +62,11 @@ export async function launch(opts = {}) {
   });
   await ctx.route("https://cards.scryfall.io/**", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: CARD_SVG }));
   if (opts.github) {
-    await ctx.route("https://api.github.com/**", (route) => {
-      const url = new URL(route.request().url());
-      log.github.push({ method: route.request().method(), url: url.toString(), headers: route.request().headers(), body: route.request().postData() });
-      return opts.github(route, url);
+    await ctx.route("https://api.github.com/**", async (route) => {
+      const req = route.request();
+      log.github.push({ method: req.method(), url: req.url(), headers: req.headers(), body: req.postData() });
+      const res = await opts.github.fetch(req.url(), { method: req.method(), headers: req.headers(), body: req.postData() ?? undefined });
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
     });
   }
 
@@ -82,4 +84,19 @@ export async function launch(opts = {}) {
   }
 
   return { ctx, id, sw, log, open, close: () => ctx.close() };
+}
+
+/**
+ * A copy of the extension where GitHub is a granted host permission, not an
+ * optional one. Chrome's permission prompt can't be answered in automated
+ * tests, so sync tests use this copy. Everything else is the same files.
+ */
+function withGitHubGranted() {
+  const dir = mkdtempSync(join(tmpdir(), "mtg-new-tab-ext-"));
+  cpSync(ROOT, dir, { recursive: true, filter: (src) => !/\/(\.git|node_modules|tests)(\/|$)/.test(src.slice(ROOT.length - 1)) });
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  manifest.host_permissions = [...manifest.host_permissions, ...manifest.optional_host_permissions];
+  delete manifest.optional_host_permissions;
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 2));
+  return dir;
 }

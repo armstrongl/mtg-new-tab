@@ -1,12 +1,14 @@
 // The Lists page: make, rename and delete lists, change quantities, export
-// Arena text, and download or import a backup that Cascade also reads.
+// Arena text, download or import a backup that Cascade also reads, and
+// GitHub sync (src/ext/sync-panel.js).
 
 import { FAN_CONTENT_NOTICE } from "../lib/config.js";
 import { arenaText, backupFileName, validateBackup } from "../lib/export.js";
 import { createList, removeEntry, renameList, sortEntries, totalQuantity, updateEntry } from "../lib/lists.js";
 import { clear, h } from "./dom.js";
 import { MESSAGES, send } from "./messages.js";
-import { createStore } from "./store.js";
+import { createStore, KEYS } from "./store.js";
+import { mountSyncPanel } from "./sync-panel.js";
 
 const store = createStore(chrome.storage.local);
 const index = document.getElementById("list-index");
@@ -147,6 +149,24 @@ document.getElementById("export-backup").addEventListener("click", async () => {
 /** @type {import("../lib/export.js").Backup|null} */
 let pending = null;
 
+/**
+ * Checks a parsed backup, then asks Merge or Replace.
+ * @param {any} parsed
+ * @param {HTMLElement} statusEl Where to say what is wrong with the file.
+ */
+function offerImport(parsed, statusEl) {
+  const check = validateBackup(parsed);
+  if (!check.ok) {
+    statusEl.textContent = check.errors.join(" ");
+    return;
+  }
+  pending = check.backup;
+  document.getElementById("import-summary").textContent =
+    `The file has ${check.counts.lists} lists and ${check.counts.history} cards in its history.`;
+  importDialog.returnValue = "";
+  importDialog.showModal();
+}
+
 document.getElementById("import-file").addEventListener("change", async (e) => {
   const input = /** @type {HTMLInputElement} */ (e.target);
   const file = input.files?.[0];
@@ -159,16 +179,7 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
     backupStatus.textContent = "That file isn't a backup. Choose a .json backup from this extension or Cascade.";
     return;
   }
-  const check = validateBackup(parsed);
-  if (!check.ok) {
-    backupStatus.textContent = check.errors.join(" ");
-    return;
-  }
-  pending = check.backup;
-  document.getElementById("import-summary").textContent =
-    `The file has ${check.counts.lists} lists and ${check.counts.history} cards in its history.`;
-  importDialog.returnValue = "";
-  importDialog.showModal();
+  offerImport(parsed, backupStatus);
 });
 
 importDialog.addEventListener("close", async () => {
@@ -179,6 +190,21 @@ importDialog.addEventListener("close", async () => {
   if (mode === "replace") await send({ type: MESSAGES.filtersChanged });
   backupStatus.textContent = mode === "replace" ? "Backup imported. Your data is now the file's data." : "Backup merged.";
   render();
+});
+
+// Sync can change the lists from the service worker. Show the new lists.
+let redraw = null;
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local" || !(KEYS.lists in changes)) return;
+  clearTimeout(redraw);
+  redraw = setTimeout(render, 100);
+});
+
+mountSyncPanel({
+  panel: document.getElementById("sync-panel"),
+  statusEl: document.getElementById("sync-status"),
+  offerImport,
+  onListsChanged: render,
 });
 
 render();

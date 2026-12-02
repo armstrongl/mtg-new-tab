@@ -17,10 +17,13 @@ function jsFiles(dir) {
 }
 const CODE = ["background.js", ...jsFiles("src")];
 
-test("the manifest asks only for storage and Scryfall", () => {
+test("the manifest asks only for storage and Scryfall, and GitHub only as an option", () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ["storage"]);
   assert.deepEqual(manifest.host_permissions, ["https://api.scryfall.com/*"]);
+  // Chrome asks for GitHub only when the person selects Connect.
+  assert.deepEqual(manifest.optional_host_permissions, ["https://api.github.com/*"]);
+  assert.equal(manifest.optional_permissions, undefined);
 });
 
 test("only src/lib/github.js sends requests to GitHub", () => {
