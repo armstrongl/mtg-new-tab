@@ -94,12 +94,57 @@ test("Merge import adds lists, keeps the newer copy, and keeps the current filte
   await a.store.saveList(createList("Only in file", "collection", a.clock));
   const backup = validateBackup(JSON.parse(JSON.stringify(await a.store.exportBackup()))).backup;
 
-  const b = setup({ [KEYS.criteria]: { ...emptyCriteria(), format: "pauper" } });
-  // A newer local copy of the shared list, made after the backup.
+  // A newer local copy of the shared list, changed after the backup.
   const later = { ...shared, name: "Shared (newer)", updatedAt: "2030-01-01T00:00:00.000Z" };
-  await b.store.saveList(later);
+  const b = setup({ [KEYS.criteria]: { ...emptyCriteria(), format: "pauper" }, [KEYS.lists]: [later] });
   await b.store.importBackup(backup, "merge");
   const names = (await b.store.getLists()).map((l) => l.name).sort();
   assert.deepEqual(names, ["Only in file", "Shared (newer)"]);
   assert.equal((await b.store.getCriteria()).format, "pauper");
+});
+
+// Cascade's data that the extension doesn't use must still go back out
+// unchanged: in backups now, and in the shared sync file later.
+
+/** A Cascade backup with a custom preset and Cascade's synced settings. */
+async function cascadeBackup() {
+  const a = setup();
+  await a.store.saveList(createList("Cascade list", "collection", a.clock));
+  const backup = JSON.parse(JSON.stringify(await a.store.exportBackup()));
+  backup.presets = [{
+    id: "preset-1", name: "My elves", builtIn: false,
+    criteria: { ...emptyCriteria(), typeText: "elf" },
+    createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z",
+  }];
+  Object.assign(backup.settings, { density: "nerd", discoverMode: "browse", syncSettingsAt: "2026-01-03T00:00:00.000Z" });
+  return validateBackup(backup).backup;
+}
+
+for (const mode of ["merge", "replace"]) {
+  test(`${mode} import keeps Cascade's custom presets, and the next backup has them`, async () => {
+    const b = setup();
+    await b.store.importBackup(await cascadeBackup(), mode);
+    const out = await b.store.exportBackup();
+    assert.deepEqual(out.presets.map((p) => p.name), ["My elves"]);
+  });
+}
+
+test("replace import keeps Cascade's synced settings for the next backup", async () => {
+  const b = setup();
+  await b.store.importBackup(await cascadeBackup(), "replace");
+  const s = (await b.store.exportBackup()).settings;
+  assert.equal(s.density, "nerd");
+  assert.equal(s.discoverMode, "browse");
+  assert.equal(s.syncSettingsAt, "2026-01-03T00:00:00.000Z");
+});
+
+test("saving a list dates the change and removes its deletion marker, as Cascade does", async () => {
+  const { store, clock, area } = setup();
+  const list = createList("Back again", "collection", clock);
+  await store.saveList(list);
+  await store.deleteList(list.id);
+  await store.saveList(list);
+  assert.deepEqual((await area.get(KEYS.deletions))[KEYS.deletions], []);
+  const [saved] = await store.getLists();
+  assert.ok(saved.updatedAt > list.updatedAt);
 });

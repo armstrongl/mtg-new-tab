@@ -61,7 +61,7 @@ To restore a backup, select **Import backup**:
 - **Merge** adds the file's lists. If a list is in both places, the newer copy stays. Your filters stay as they are.
 - **Replace** deletes your lists and history and uses the data in the file, filters included.
 
-The backup file has the same format as a [Cascade](https://github.com/armstrongl/scryfall-app) backup. You can import an extension backup into Cascade, and a Cascade backup into the extension. The extension does not use Cascade's presets, so an import drops them.
+The backup file has the same format as a [Cascade](https://github.com/armstrongl/scryfall-app) backup. You can import an extension backup into Cascade, and a Cascade backup into the extension. The extension does not use Cascade's presets, but it keeps them, so they are in the next backup too.
 
 ## Privacy
 
