@@ -9,6 +9,7 @@ import { createList, removeEntry, renameList, sortEntries, totalQuantity, update
 import { clear, h } from "./dom.js";
 import { MESSAGES, send } from "./messages.js";
 import { createStore, KEYS } from "./store.js";
+import { listTint } from "./tint.js";
 import { mountSyncPanel } from "./sync-panel.js";
 
 const store = createStore(chrome.storage.local);
@@ -53,16 +54,27 @@ async function render() {
           selectedId = list.id;
           render();
         },
-      }, list.name, h("span", { class: "count" }, String(totalQuantity(list.entries))))));
+      },
+      h("span", { class: "dot", "data-tint": listTint(list), "aria-hidden": "true" }),
+      h("span", { class: "list-name" }, list.name),
+      h("span", { class: "count" }, String(totalQuantity(list.entries))))));
   }
 
   clear(detail);
   const list = lists.find((l) => l.id === selectedId);
+  document.documentElement.dataset.tint = list ? listTint(list) : "c";
   if (!list) {
-    detail.append(h("p", { class: "status" }, "You have no lists yet. Save a card from a new tab, or add a list here."));
+    detail.append(emptyState("You have no lists yet.", "Save a card from a new tab, or add a list here."));
     return;
   }
   renderList(list);
+}
+
+/** An outlined card slot, a short title, and what to do next. */
+function emptyState(title, next) {
+  return h("div", { class: "empty-state" },
+    h("div", { class: "empty-slot", "aria-hidden": "true" }),
+    h("p", {}, h("strong", {}, title), " ", next));
 }
 
 function renderList(list) {
@@ -108,7 +120,7 @@ function renderList(list) {
   );
 
   if (list.entries.length === 0) {
-    detail.append(h("p", { class: "status" }, "No cards yet. Open a new tab and select Save."));
+    detail.append(emptyState("No cards yet.", "Open a new tab and select Save."));
     return;
   }
 

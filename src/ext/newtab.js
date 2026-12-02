@@ -9,6 +9,7 @@ import { clear, h } from "./dom.js";
 import { mountFiltersForm, summary } from "./filters-form.js";
 import { MESSAGES, send } from "./messages.js";
 import { createStore } from "./store.js";
+import { tintFor, tintName } from "./tint.js";
 
 const store = createStore(chrome.storage.local);
 const area = document.getElementById("card-area");
@@ -30,8 +31,16 @@ function status(text, ...extra) {
   area.append(h("div", { class: "status" }, h("p", {}, text), ...extra));
 }
 
+/** A card-shaped placeholder while the card loads. */
+function loading() {
+  clear(area);
+  area.append(h("div", { class: "loading" },
+    h("div", { class: "card-skeleton", "aria-hidden": "true" }),
+    h("p", { class: "status" }, "Getting a card…")));
+}
+
 async function loadCard() {
-  status("Getting a card…");
+  loading();
   /** @type {import("./card-source.js").NextResult} */
   let result;
   try {
@@ -113,10 +122,13 @@ async function renderCard(card) {
     if (listSelect.value === NEW_LIST) await renderCard(card);
   }
 
+  const tint = tintFor(card);
+  document.documentElement.dataset.tint = tint;
   clear(area);
   area.append(
     cardImage(card),
     h("section", { class: "card-info" },
+      h("p", { class: "identity" }, h("span", { class: "dot", "aria-hidden": "true" }), `${tintName(tint)} card`),
       h("h1", {}, h("a", { href: card.scryfallUri, target: "_blank", rel: "noopener" }, card.name)),
       h("p", { class: "meta" }, `${card.setName} · ${rarityName(card.rarity)}`, card.artist ? ` · Illustrated by ${card.artist}` : ""),
       h("p", { class: "actions" },

@@ -37,14 +37,16 @@ export function mountFiltersForm(root, initial) {
     return h("div", { class: "field" }, h("label", { for: cid }, label), control, help ? h("p", { class: "help" }, help) : null);
   }
 
-  function checkboxes(name, options, selected, onChange) {
-    return h("fieldset", { class: "checks" },
+  /** @param {{colors?: boolean}} [opts] colors: draw each box as a color pip. */
+  function checkboxes(name, options, selected, onChange, { colors = false } = {}) {
+    return h("fieldset", { class: colors ? "checks colors" : "checks" },
       h("legend", {}, name),
       options.map(([value, label]) => {
         const cid = id(value);
         return h("span", { class: "check" },
           h("input", {
             type: "checkbox", id: cid, value, checked: selected.includes(value),
+            "data-color": colors ? value : null,
             "on:change": (e) => onChange(value, e.target.checked),
           }),
           h("label", { for: cid }, label));
@@ -117,7 +119,8 @@ export function mountFiltersForm(root, initial) {
             autoMode = false;
             update({ colorless: on, colors: [], colorMode: "any" }, { rerender: true });
           } else setColors(value, on);
-        }),
+        },
+        { colors: true }),
       h("div", { class: "row" },
         field("Color match", select(COLOR_MODES, c.colorMode, (v) => {
           autoMode = false;

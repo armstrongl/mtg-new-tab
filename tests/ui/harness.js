@@ -28,10 +28,11 @@ const json = (body, status = 200) => ({ status, contentType: "application/json",
 
 /**
  * Starts Chromium with the extension.
- * @param {{cards?: any[], scryfall?: (url: URL) => any, github?: {fetch: (url: string, init: any) => Promise<Response>}, colorScheme?: "light"|"dark", viewport?: {width: number, height: number}}} [opts]
+ * @param {{cards?: any[], scryfall?: (url: URL) => any, github?: {fetch: (url: string, init: any) => Promise<Response>}, colorScheme?: "light"|"dark", reducedMotion?: "reduce"|"no-preference", viewport?: {width: number, height: number}, delayMs?: number}} [opts]
  *   cards: what /cards/random gives, in turn. scryfall: answers any other
  *   API request. github: a fake GitHub (tests/lib/fake-github.js) that
- *   answers requests to api.github.com.
+ *   answers requests to api.github.com. delayMs: how long /cards/random
+ *   waits before it answers, to see the loading state.
  */
 export async function launch(opts = {}) {
   const cards = opts.cards ?? ["card-normal", "card-flyer", "card-legendary", "card-transform"].map(fixture);
@@ -41,6 +42,7 @@ export async function launch(opts = {}) {
     channel: "chromium",
     headless: true,
     colorScheme: opts.colorScheme ?? "light",
+    reducedMotion: opts.reducedMotion ?? "no-preference",
     viewport: opts.viewport ?? { width: 1280, height: 800 },
     args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
   });
@@ -53,10 +55,14 @@ export async function launch(opts = {}) {
     log.blocked.push(route.request().url());
     return route.abort("blockedbyclient");
   });
-  await ctx.route("https://api.scryfall.com/**", (route) => {
+  await ctx.route("https://api.scryfall.com/**", async (route) => {
     const url = new URL(route.request().url());
     log.scryfall.push({ url: url.toString(), accept: route.request().headers().accept });
-    if (url.pathname === "/cards/random") return route.fulfill(json(cards[i++ % cards.length]));
+    if (url.pathname === "/cards/random") {
+      const card = cards[i++ % cards.length];
+      if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
+      return route.fulfill(json(card));
+    }
     const answer = opts.scryfall?.(url);
     return route.fulfill(answer ?? json({ object: "error", code: "not_found", status: 404, details: "Not in the test fixtures." }, 404));
   });
