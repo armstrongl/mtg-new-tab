@@ -1,6 +1,6 @@
 # MTG New Tab
 
-MTG New Tab is a Chrome extension that shows a random Magic: The Gathering card each time you open a new tab. You can set filters for the cards that it shows, and you can save cards to your own lists. It gets card data and images from the [Scryfall API](https://scryfall.com/docs/api). It has no server and no accounts, and your lists stay on your computer.
+MTG New Tab is a Chrome extension that shows a random Magic: The Gathering card each time you open a new tab. You can set filters for the cards that it shows, and you can save cards to your own lists. It gets card data and images from the [Scryfall API](https://scryfall.com/docs/api). It has no server and no accounts. Your lists stay on your computer, unless you turn on sync with a private GitHub repository that you own.
 
 ## Install the extension
 
@@ -20,7 +20,7 @@ To get a new version, pull the changes, then select the reload button on the ext
 
 ### See a random card
 
-Each new tab shows one card that matches your filters. With no filters, any card can come up. To see a different card without a new tab, select **Another card**. For a card with two faces, select **Turn over** to see the back. Select the card name to open the card on Scryfall.
+Each new tab shows one card that matches your filters. With no filters, any card can come up. The page takes a soft color from the card's color identity: white, blue, black, red, green, gold for multicolor cards, or gray for colorless cards. The color comes from the card data, and nothing covers the card image. To see a different card without a new tab, select **Another card**. For a card with two faces, select **Turn over** to see the back. Select the card name to open the card on Scryfall.
 
 ### Set the filters
 
@@ -54,25 +54,52 @@ Select **Lists** on the new tab page, or select the extension's button in the Ch
 
 ### Back up your lists
 
-Lists are kept in Chrome's storage for this extension on this computer. If you remove the extension, Chrome deletes them. To keep a copy, select **Download backup** on the **Your lists** page.
+Lists are kept in Chrome's storage for this extension on this computer. If you remove the extension, Chrome deletes them. To keep a copy, select **Download backup** on the **Your lists** page, or turn on sync (see the next section). The **Backup** section shows the date of your last backup. It reminds you when your lists changed and your last backup is more than 14 days old.
 
-To restore a backup, select **Import backup**:
+To restore a backup, select **Import backup**, or drop the backup file on the **Your lists** page. Before anything changes, the page says what each choice will do, for example "Merge adds 2 lists and updates 1 list."
 
 - **Merge** adds the file's lists. If a list is in both places, the newer copy stays. Your filters stay as they are.
 - **Replace** deletes your lists and history and uses the data in the file, filters included.
 
 The backup file has the same format as a [Cascade](https://github.com/armstrongl/scryfall-app) backup. You can import an extension backup into Cascade, and a Cascade backup into the extension. The extension does not use Cascade's presets, but it keeps them, so they are in the next backup too.
 
+### Sync with GitHub
+
+Sync keeps your lists and filters in a private GitHub repository that you own, so you can use them in Chrome on more than one computer. Sync is off until you turn it on.
+
+1. On GitHub, [create a repository](https://github.com/new). Make it **Private**. To see the same lists in Cascade, use the repository that Cascade already syncs to instead.
+2. On the **Your lists** page, under **Sync with GitHub**, enter the repository as account/name.
+3. Select **Create a token**. GitHub opens with a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) filled in. Under **Repository access**, choose only your repository, then select **Generate token**.
+4. Paste the token into **Token**, then select **Connect**.
+5. Chrome asks if the extension can read and change your data on `api.github.com`. Select **Allow**.
+
+How sync works:
+
+- The extension syncs when you connect, a few seconds after you change a list or your filters, when you open a new tab (at most once a minute), and when you select **Sync now**.
+- Lists use Cascade's sync file, `card-discovery-sync.json`. Each list syncs as a whole: when the same list changed on two devices between syncs, the copy that changed last wins. A deleted list is deleted on every device.
+- Your filters go in a second file, `mtg-new-tab-settings.json`, because Cascade's file has no place for them. The newer filters win.
+- History stays on each computer.
+- The token stays in this Chrome profile only. It is never in a backup or in a file on GitHub. **Disconnect** deletes the token and gives back the GitHub permission. Your lists stay on the computer and on GitHub.
+- **Export to GitHub** saves a full backup, with your history, as a new file in the repository's `backups` folder. **Choose a backup on GitHub** opens one of those files, with the same **Merge** and **Replace** choices as a file from your computer.
+
+If you remove the extension, Chrome deletes the data on this computer, but the files in your GitHub repository stay. Install the extension again and connect to the same repository to get your lists back.
+
 ## Privacy
 
-The extension sends Scryfall your filters as a search query, to get random cards. It sends nothing else. Your lists, filters, and history stay in Chrome's storage on your computer. The extension asks Chrome for two permissions only: `storage`, and access to `https://api.scryfall.com`.
+The extension sends Scryfall your filters as a search query, to get random cards. It sends Scryfall nothing else. Your lists, filters, and history stay in Chrome's storage on your computer.
+
+If you turn on sync, the extension sends your lists, Cascade's presets, and your filters to your own private repository on [GitHub](https://github.com). When you select **Export to GitHub**, it also sends a full backup there, with your history. It sends GitHub nothing else.
+
+The extension asks Chrome for two permissions: `storage`, and access to `https://api.scryfall.com`. Access to `https://api.github.com` is optional: Chrome asks for it only when you select **Connect**, and **Disconnect** gives it back.
 
 ## How it works
 
 - **New tab page** (`newtab.html`, `src/ext/newtab.js`): shows the card, the Save form, and the Filters dialog.
 - **Lists page** (`lists.html`, `src/ext/lists-page.js`): lists, Arena text, and backups.
 - **Service worker** (`background.js`, `src/ext/card-source.js`): gets the cards. All tabs share its one request queue, so the extension keeps to Scryfall's rate limits when many tabs open. It keeps two cards ready for the current filters, so a new tab shows a card at once. When the filters change, it drops those cards.
-- **Saved data** (`src/ext/store.js`): filters, lists, history, and settings in `chrome.storage.local`.
+- **Saved data** (`src/ext/store.js`): filters, lists, history, settings, and the sync connection in `chrome.storage.local`.
+- **Sync** (`src/ext/sync.js`, `src/ext/sync-panel.js`): runs in the service worker. Lists sync with Cascade's sync cycle (`src/lib/sync-cycle.js`); filters sync in their own file.
+- **Design** (`tints.css`, `styles.css`, `src/ext/tint.js`): seven color palettes, one for each color identity, in light and dark mode. The fonts in `fonts/` are [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Manrope](https://github.com/sharanda/manrope), under the SIL Open Font License.
 
 ### Scryfall rules that the code follows
 
@@ -90,6 +117,8 @@ The files in `src/lib/` are copies of modules from [Cascade](https://github.com/
 
 `src/lib/config.js` has two changes from Cascade: `APP_NAME` is the extension's name, and a comment says why `APP_ID` stays `card-discovery` (backups must move between the two apps).
 
+The GitHub sync files come from the same Cascade commit. `src/lib/github.js` and `src/lib/sync.js` have no changes. `src/lib/sync-cycle.js` is Cascade's `src/storage/sync.js`; it sits in `src/lib` here, so its three imports start with `./` instead of `../`. The extension's store (`src/ext/store.js`) gives the sync cycle the same functions as Cascade's storage, so the cycle runs unchanged.
+
 ## Develop
 
 The extension has no build step and no dependencies. You need [Node.js](https://nodejs.org) 22 or later to run the tests.
@@ -98,18 +127,28 @@ The extension has no build step and no dependencies. You need [Node.js](https://
 npm test
 ```
 
-The tests in `tests/lib/` are Cascade's tests for the copied modules. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, and checks on the manifest and the pages.
+The tests in `tests/lib/` are Cascade's tests for the copied modules, from Cascade commit `83102c5`, with only the import paths changed. The tests that need Cascade's own storage, stats, or links modules stay in Cascade. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, sync, the color palettes, and checks on the manifest and the pages. The saved Scryfall and GitHub responses in `tests/fixtures/` come from Cascade.
 
-To change the icons, edit `scripts/make-icons.py`, then run it from the repository root. It needs [Pillow](https://pypi.org/project/pillow/).
+The browser tests in `tests/ui/` load the unpacked extension in Chromium with [Playwright](https://playwright.dev), which is a dev dependency for these tests only. They answer Scryfall and GitHub requests with saved responses, and they fail if any request leaves the browser, so they send nothing to Scryfall or GitHub.
 
 ```sh
-python3 scripts/make-icons.py
+npm install
+npx playwright install chromium
+npm run test:ui
 ```
+
+To save a screenshot of each page from the design tests, set `SHOTS` to a folder, for example `SHOTS=/tmp/shots npm run test:ui`.
+
+Chrome can't show its permission prompt in an automated browser, so the sync tests load a copy of the extension where GitHub access is already granted.
+
+The script that made the icons (`scripts/make-icons.py`) is not in this repository.
 
 To change the extension's name, change `APP_NAME` in `src/lib/config.js`, `name` and `short_name` in `manifest.json`, the title in `lists.html`, and the heading of this file.
 
 ## Credits
 
 Card data and images are from [Scryfall](https://scryfall.com). This project is not made by or endorsed by Scryfall.
+
+The fonts are [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Manrope](https://github.com/sharanda/manrope), under the [SIL Open Font License](https://openfontlicense.org). Their license files are in `fonts/`.
 
 MTG New Tab is unofficial Fan Content permitted under the [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy). Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
