@@ -1,0 +1,184 @@
+// The Lists page: make, rename and delete lists, change quantities, export
+// Arena text, and download or import a backup that Cascade also reads.
+
+import { FAN_CONTENT_NOTICE } from "../lib/config.js";
+import { arenaText, backupFileName, validateBackup } from "../lib/export.js";
+import { createList, removeEntry, renameList, sortEntries, totalQuantity, updateEntry } from "../lib/lists.js";
+import { clear, h } from "./dom.js";
+import { MESSAGES, send } from "./messages.js";
+import { createStore } from "./store.js";
+
+const store = createStore(chrome.storage.local);
+const index = document.getElementById("list-index");
+const detail = document.getElementById("list-detail");
+const backupStatus = document.getElementById("backup-status");
+const importDialog = /** @type {HTMLDialogElement} */ (document.getElementById("import-dialog"));
+
+document.getElementById("fan-notice").textContent = FAN_CONTENT_NOTICE;
+
+/** @type {string|null} */
+let selectedId = new URLSearchParams(location.search).get("list");
+
+async function render() {
+  const lists = [...(await store.getLists())].sort((a, b) => a.name.localeCompare(b.name));
+  if (!lists.some((l) => l.id === selectedId)) selectedId = lists[0]?.id ?? null;
+
+  clear(index);
+  for (const list of lists) {
+    index.append(h("li", {},
+      h("button", {
+        type: "button", class: list.id === selectedId ? "selected" : "",
+        "aria-current": list.id === selectedId ? "true" : null,
+        "on:click": () => {
+          selectedId = list.id;
+          render();
+        },
+      }, list.name, h("span", { class: "count" }, String(totalQuantity(list.entries))))));
+  }
+
+  clear(detail);
+  const list = lists.find((l) => l.id === selectedId);
+  if (!list) {
+    detail.append(h("p", { class: "status" }, "You have no lists yet. Save a card from a new tab, or add a list here."));
+    return;
+  }
+  renderList(list);
+}
+
+function renderList(list) {
+  const nameInput = h("input", { type: "text", value: list.name, "aria-label": "List name" });
+  const arena = h("textarea", { readonly: true, rows: "8", "aria-label": "Arena text", hidden: true });
+  const copyStatus = h("span", { role: "status" });
+
+  detail.append(
+    h("form", {
+      class: "inline-form",
+      "on:submit": async (e) => {
+        e.preventDefault();
+        if (!nameInput.value.trim()) return;
+        await store.saveList(renameList(list, nameInput.value));
+        render();
+      },
+    }, nameInput, h("button", { type: "submit" }, "Rename")),
+    h("p", { class: "actions" },
+      h("button", {
+        type: "button",
+        "on:click": async () => {
+          arena.value = arenaText(list);
+          arena.hidden = false;
+          try {
+            await navigator.clipboard.writeText(arena.value);
+            copyStatus.textContent = "Copied. Paste it in MTG Arena under Decks, Import.";
+          } catch {
+            copyStatus.textContent = "Select the text below and copy it.";
+          }
+        },
+      }, "Copy for Arena"),
+      h("button", {
+        type: "button", class: "danger",
+        "on:click": async () => {
+          if (!confirm(`Delete the list "${list.name}"? Its cards are removed too.`)) return;
+          await store.deleteList(list.id);
+          selectedId = null;
+          render();
+        },
+      }, "Delete list"),
+      copyStatus),
+    arena,
+  );
+
+  if (list.entries.length === 0) {
+    detail.append(h("p", { class: "status" }, "No cards yet. Open a new tab and select Save."));
+    return;
+  }
+
+  const rows = sortEntries(list.entries, "name").map((entry) => {
+    const change = async (changes) => {
+      await store.saveList(updateEntry(list, entry.id, changes));
+      render();
+    };
+    const thumb = entry.card.images[0]?.small;
+    return h("li", { class: "entry" },
+      thumb ? h("img", { src: thumb, alt: "", width: "73", height: "102", loading: "lazy" }) : h("span", { class: "thumb-empty" }),
+      h("span", { class: "entry-name" },
+        h("a", { href: entry.card.scryfallUri, target: "_blank", rel: "noopener" }, entry.card.name),
+        h("span", { class: "meta" }, entry.card.typeLine)),
+      h("span", { class: "qty" },
+        h("button", {
+          type: "button", "aria-label": `One less ${entry.card.name}`, disabled: entry.quantity <= 1,
+          "on:click": () => change({ quantity: entry.quantity - 1 }),
+        }, "−"),
+        h("span", {}, String(entry.quantity)),
+        h("button", {
+          type: "button", "aria-label": `One more ${entry.card.name}`,
+          "on:click": () => change({ quantity: entry.quantity + 1 }),
+        }, "+")),
+      h("button", {
+        type: "button", class: "link",
+        "on:click": async () => {
+          await store.saveList(removeEntry(list, entry.id));
+          render();
+        },
+      }, "Remove"));
+  });
+  detail.append(h("ul", { class: "entries" }, rows));
+}
+
+document.getElementById("new-list-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = /** @type {HTMLInputElement} */ (document.getElementById("new-list-input"));
+  if (!input.value.trim()) return;
+  const list = createList(input.value);
+  await store.saveList(list);
+  input.value = "";
+  selectedId = list.id;
+  render();
+});
+
+document.getElementById("export-backup").addEventListener("click", async () => {
+  const backup = await store.exportBackup();
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  h("a", { href: url, download: backupFileName(backup.exportedAt) }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  backupStatus.textContent = "Backup downloaded.";
+});
+
+/** @type {import("../lib/export.js").Backup|null} */
+let pending = null;
+
+document.getElementById("import-file").addEventListener("change", async (e) => {
+  const input = /** @type {HTMLInputElement} */ (e.target);
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    backupStatus.textContent = "That file isn't a backup. Choose a .json backup from this extension or Cascade.";
+    return;
+  }
+  const check = validateBackup(parsed);
+  if (!check.ok) {
+    backupStatus.textContent = check.errors.join(" ");
+    return;
+  }
+  pending = check.backup;
+  document.getElementById("import-summary").textContent =
+    `The file has ${check.counts.lists} lists and ${check.counts.history} cards in its history.`;
+  importDialog.returnValue = "";
+  importDialog.showModal();
+});
+
+importDialog.addEventListener("close", async () => {
+  const mode = importDialog.returnValue;
+  if (!pending || (mode !== "merge" && mode !== "replace")) return;
+  await store.importBackup(pending, mode);
+  pending = null;
+  if (mode === "replace") await send({ type: MESSAGES.filtersChanged });
+  backupStatus.textContent = mode === "replace" ? "Backup imported. Your data is now the file's data." : "Backup merged.";
+  render();
+});
+
+render();

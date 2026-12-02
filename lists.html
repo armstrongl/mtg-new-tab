@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lists · MTG New Tab</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/ext/lists-page.js"></script>
+</head>
+<body class="lists-page">
+  <header class="bar">
+    <h1>Your lists</h1>
+    <nav class="actions"><a class="button" href="newtab.html">Back to cards</a></nav>
+  </header>
+
+  <div class="lists-layout">
+    <aside class="lists-side">
+      <form id="new-list-form" class="inline-form">
+        <label for="new-list-input">New list</label>
+        <input id="new-list-input" type="text" placeholder="List name" required>
+        <button type="submit">Add</button>
+      </form>
+      <ul id="list-index" class="list-index"></ul>
+
+      <section class="backup">
+        <h2>Backup</h2>
+        <p>The file works in Cascade too.</p>
+        <p class="actions">
+          <button type="button" id="export-backup">Download backup</button>
+          <label class="button" for="import-file">Import backup</label>
+          <input type="file" id="import-file" accept="application/json,.json" hidden>
+        </p>
+        <p id="backup-status" role="status"></p>
+      </section>
+    </aside>
+
+    <main id="list-detail" class="list-detail" aria-live="polite"></main>
+  </div>
+
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form method="dialog">
+      <h2 id="import-title">Import backup</h2>
+      <p id="import-summary"></p>
+      <p><strong>Merge</strong> adds the file's lists and keeps the newer copy of a list that is in both. Your filters stay.</p>
+      <p><strong>Replace</strong> deletes your lists and history and uses the file's data, filters included.</p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel">Cancel</button>
+        <button type="submit" value="replace" class="danger">Replace</button>
+        <button type="submit" value="merge" class="primary">Merge</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="credits">
+    <p>Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.</p>
+    <p id="fan-notice"></p>
+  </footer>
+</body>
+</html>

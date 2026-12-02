@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "MTG New Tab",
+  "short_name": "MTG New Tab",
+  "version": "0.1.0",
+  "description": "A random Magic: The Gathering card on every new tab, with filters and saved lists. Card data from Scryfall. Unofficial Fan Content.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open your card lists"
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.scryfall.com/*"],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Tab</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/ext/newtab.js"></script>
+</head>
+<body class="newtab">
+  <header class="bar">
+    <p id="summary" class="summary"></p>
+    <nav class="actions">
+      <button type="button" id="filters-button">Filters</button>
+      <a class="button" href="lists.html">Lists</a>
+    </nav>
+  </header>
+
+  <main id="card-area" class="card-area" aria-live="polite">
+    <p class="status">Getting a card…</p>
+  </main>
+
+  <dialog id="filters-dialog" aria-labelledby="filters-title">
+    <form method="dialog" id="filters-form-wrap">
+      <h2 id="filters-title">Filters for new tabs</h2>
+      <div id="filters-form"></div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" formnovalidate>Cancel</button>
+        <button type="submit" value="save" class="primary">Save filters</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="credits">
+    <p>Card data and images from <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.</p>
+    <p id="fan-notice"></p>
+  </footer>
+</body>
+</html>
