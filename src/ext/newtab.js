@@ -5,11 +5,13 @@ import { FAN_CONTENT_NOTICE } from "../lib/config.js";
 import { imageAlt, needsTextVersion, rarityName } from "../lib/cards.js";
 import { addCard, createList } from "../lib/lists.js";
 import { savedIn, savedIndex } from "../lib/saved.js";
+import { legalityRows, releasedLabel, statLine } from "./card-details.js";
 import { clear, h } from "./dom.js";
 import { mountFiltersForm, summary } from "./filters-form.js";
+import { splitSymbols, symbolColors, symbolLabel } from "./mana.js";
 import { MESSAGES, send } from "./messages.js";
 import { createStore } from "./store.js";
-import { tintFor, tintName } from "./tint.js";
+import { tintFor } from "./tint.js";
 
 const store = createStore(chrome.storage.local);
 const area = document.getElementById("card-area");
@@ -60,27 +62,63 @@ async function loadCard() {
   await renderCard(result.card);
 }
 
+/** A mana symbol as a pip in its colors, with words for a screen reader. */
+function pip(sym) {
+  const colors = symbolColors(sym).map((c) => `var(--pip-${c})`);
+  const fill = colors.length === 0 ? "var(--pip-c)"
+    : colors.length === 1 ? colors[0]
+      : `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1]} 50%)`;
+  const glyph = sym === "T" ? "\u21B7" : sym === "Q" ? "\u21B6" : sym.includes("/") ? "" : sym;
+  return h("span", { class: "pip", role: "img", "aria-label": symbolLabel(sym), style: `--pip-fill: ${fill}` }, glyph);
+}
+
+/** Text with its mana symbols as pips. */
+const withPips = (text) => splitSymbols(text).map((part) => (typeof part === "string" ? part : pip(part.sym)));
+
+/**
+ * The card image, or a text version, in a frame with cards stacked behind
+ * it. The stack is decoration: it sits behind the image and never covers it.
+ */
 function cardImage(card) {
+  let face;
   if (needsTextVersion(card)) {
-    return h("div", { class: "text-card", role: "img", "aria-label": imageAlt(card) },
+    face = h("div", { class: "text-card", role: "img", "aria-label": imageAlt(card) },
       h("p", { class: "text-name" }, card.name, card.manaCost ? ` ${card.manaCost}` : ""),
       h("p", {}, card.typeLine),
       h("p", { class: "oracle" }, card.oracleText));
+  } else {
+    face = h("img", { class: "card-image", src: src(card, 0), alt: imageAlt(card), width: "488", height: "680" });
   }
-  let face = 0;
-  const src = (i) => card.images[i].large ?? card.images[i].normal ?? card.images[i].small;
-  const img = h("img", { class: "card-image", src: src(0), alt: imageAlt(card), width: "488", height: "680" });
-  const figure = h("figure", { class: "card-figure" }, img);
-  if (card.images.length > 1) {
+  const figure = h("figure", { class: "card-figure" },
+    h("div", { class: "card-frame" }, h("div", { class: "card-stack", "aria-hidden": "true" }), face));
+  if (face.tagName === "IMG" && card.images.length > 1) {
+    let i = 0;
     figure.append(h("button", {
       type: "button", class: "flip",
       "on:click": () => {
-        face = (face + 1) % card.images.length;
-        img.src = src(face);
+        i = (i + 1) % card.images.length;
+        face.src = src(card, i);
       },
     }, "Turn over"));
   }
+  if (card.artist) figure.append(h("figcaption", {}, `Illustrated by ${card.artist}`));
   return figure;
+}
+
+function src(card, i) {
+  return card.images[i].large ?? card.images[i].normal ?? card.images[i].small;
+}
+
+/** Where the card can be played, legal formats first. Each status is in words too. */
+function legalities(card) {
+  const rows = legalityRows(card.legalities);
+  if (rows.length === 0) return null;
+  return h("div", { class: "legalities" },
+    h("h2", { id: "formats-title" }, "Formats"),
+    h("ul", { "aria-labelledby": "formats-title" },
+      rows.map((r) => h("li", { class: r.status, "aria-label": `${r.name}: ${r.statusName}`, title: r.statusName },
+        h("span", { class: `legality-dot ${r.status}`, "aria-hidden": "true" }),
+        r.name))));
 }
 
 async function renderCard(card) {
@@ -124,20 +162,34 @@ async function renderCard(card) {
 
   const tint = tintFor(card);
   document.documentElement.dataset.tint = tint;
+  const stats = statLine(card);
+  const released = releasedLabel(card.releasedAt);
   clear(area);
   area.append(
     cardImage(card),
-    h("section", { class: "card-info" },
-      h("p", { class: "identity" }, h("span", { class: "dot", "aria-hidden": "true" }), `${tintName(tint)} card`),
-      h("h1", {}, h("a", { href: card.scryfallUri, target: "_blank", rel: "noopener" }, card.name)),
-      h("p", { class: "meta" }, `${card.setName} · ${rarityName(card.rarity)}`, card.artist ? ` · Illustrated by ${card.artist}` : ""),
-      h("p", { class: "actions" },
-        h("button", { type: "button", class: "primary", "on:click": loadCard }, "Another card")),
-      h("form", { class: "save", "on:submit": save },
-        h("label", { for: "list-select" }, "Save to"),
-        listSelect, nameInput,
-        h("button", { type: "submit" }, "Save")),
-      saveStatus),
+    h("section", { class: "card-panel", "aria-labelledby": "card-name" },
+      h("p", { class: "set-line" },
+        h("span", { class: "set-code" }, card.set.toUpperCase()),
+        h("span", {}, card.setName),
+        h("span", { class: "rarity" }, rarityName(card.rarity))),
+      h("div", { class: "name-row" },
+        h("h1", { id: "card-name" }, h("a", { href: card.scryfallUri, target: "_blank", rel: "noopener" }, card.name)),
+        card.manaCost ? h("span", { class: "mana-cost" }, withPips(card.manaCost)) : null),
+      h("p", { class: "type-line" }, card.typeLine),
+      card.oracleText
+        ? h("div", { class: "rules" }, card.oracleText.split("\n").filter(Boolean).map((line) => h("p", {}, withPips(line))))
+        : null,
+      card.flavorText ? h("p", { class: "flavor" }, card.flavorText) : null,
+      stats ? h("p", { class: "stats" }, stats) : null,
+      legalities(card),
+      released ? h("p", { class: "released" }, `Released ${released}`) : null,
+      h("div", { class: "panel-actions" },
+        h("button", { type: "button", class: "primary", "on:click": loadCard }, "Another card"),
+        h("form", { class: "save", "on:submit": save },
+          h("label", { for: "list-select" }, "Save to"),
+          listSelect, nameInput,
+          h("button", { type: "submit" }, "Save")),
+        saveStatus)),
   );
 }
 

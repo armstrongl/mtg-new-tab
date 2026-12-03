@@ -150,6 +150,16 @@ input[type="number"] { width: 6.5rem; }
 
 /* New tab ----------------------------------------------------------------------- */
 
+/* The top bar: filters on the left, the name in the middle, pages on the right. */
+.bar-centered { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.bar-centered .brand { font-size: 1.35rem; letter-spacing: 0.02em; text-transform: uppercase; }
+.bar-centered .actions { justify-self: end; }
+
+/* The credits: the Fan Content notice on the left, Scryfall on the right. */
+.credits-split { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 0.25rem 2rem; text-align: left; }
+.credits-split p { margin: 0; max-width: 62ch; }
+.credits-split p:last-child { text-align: right; }
+
 .card-area {
   flex: 1;
   display: flex;
@@ -157,31 +167,56 @@ input[type="number"] { width: 6.5rem; }
   justify-content: center;
   align-items: center;
   gap: 2rem 3rem;
-  padding: 1rem max(16px, 1.5rem) 2rem;
+  padding: 1rem max(16px, 2rem) 2rem;
 }
 
 /* The card fits the window: as wide as 400px, never wider than the screen,
- * and short enough that the whole card shows above the fold. */
-.card-figure, .card-skeleton, .text-card {
-  width: max(240px, min(400px, calc(100vw - 32px), calc((100vh - 190px) * 63 / 88)));
+ * and short enough that the whole card and its credit show above the fold. */
+.card-figure, .card-skeleton {
+  width: max(240px, min(400px, calc(100vw - 64px), calc((100vh - 250px) * 63 / 88)));
 }
 
-.card-figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+.card-figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; flex: none; }
+
+/* A frame around the card, with two cards fanned out behind it like a deck.
+ * The frame is its own stack, so the fanned cards stay under the image. */
+.card-frame {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  padding: 12px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  box-shadow: 0 40px 80px -36px color-mix(in srgb, var(--glow) 70%, transparent), 0 18px 36px -18px var(--shadow);
+}
+
+.card-stack, .card-stack::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 70%, var(--bg)), color-mix(in srgb, var(--bg) 85%, var(--ink)));
+  pointer-events: none;
+}
+.card-stack { transform: translate(-16px, -4px) rotate(-4deg); opacity: 0.85; }
+.card-stack::before { content: ""; transform: translate(-14px, -3px) rotate(-4deg); opacity: 0.75; }
 
 .card-image {
+  position: relative;
   display: block;
   width: 100%;
   height: auto;
   border-radius: 4.75% / 3.5%;
-  box-shadow:
-    0 34px 70px -28px color-mix(in srgb, var(--glow) 75%, transparent),
-    0 12px 28px -14px var(--shadow);
 }
 
+.card-figure figcaption { font-style: italic; font-weight: 600; font-size: 0.9rem; color: var(--muted); letter-spacing: 0.02em; }
+
 .text-card {
+  position: relative;
   aspect-ratio: 63 / 88;
   padding: 1.25rem;
-  border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
   overflow: auto;
@@ -190,37 +225,107 @@ input[type="number"] { width: 6.5rem; }
 .text-name { font-family: var(--display); font-weight: 700; font-size: 1.1rem; margin-top: 0; }
 .oracle { white-space: pre-line; }
 
-.card-info { width: min(24rem, 100%); display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-.card-info h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.4rem); line-height: 1.1; }
-.card-info h1 a { color: inherit; text-decoration: none; }
-.card-info h1 a:hover { text-decoration: underline; }
-.meta { color: var(--muted); margin: 0; font-size: 0.9rem; }
+/* The details panel. */
+.card-panel {
+  flex: 0 1 40rem;
+  min-width: min(26rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: clamp(1.25rem, 2.5vw, 1.9rem);
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 30px 70px -40px var(--shadow);
+}
 
-.identity {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+.card-panel > * { margin: 0; }
+
+.set-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; font-weight: 700; font-size: 1.05rem; }
+.set-code {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--surface);
+}
+.rarity { color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+.rarity::before { content: "·"; margin-right: 0.6rem; }
+
+.name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.name-row h1 {
   margin: 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+  line-height: 1.05;
   text-transform: uppercase;
-  color: var(--muted);
+  letter-spacing: 0.01em;
+  padding-bottom: 0.45rem;
+  background: linear-gradient(var(--accent), var(--accent)) left bottom / 4.5em 4px no-repeat;
 }
+.name-row h1 a { color: inherit; text-decoration: none; }
+.name-row h1 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 
-.dot {
-  flex: none;
-  width: 0.8rem;
-  height: 0.8rem;
+/* Mana symbols. The color is fill only; the symbol's letter and its
+ * screen-reader name say which symbol it is. */
+.pip {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin: 0 0.06em;
   border-radius: 50%;
-  background: var(--glow);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18);
+  vertical-align: -0.22em;
+  background: var(--pip-fill, var(--pip-c));
+  color: #1a1712;
+  font: 800 0.72em/1 var(--body), system-ui;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25), 0 1px 0 rgb(0 0 0 / 0.35);
+}
+.mana-cost { display: inline-flex; gap: 0.3rem; font-size: 1.75rem; }
+.mana-cost .pip { margin: 0; }
+
+.type-line { font-style: italic; font-weight: 700; font-size: 1.1rem; }
+.rules { display: flex; flex-direction: column; gap: 0.35rem; font-size: 1.05rem; line-height: 1.45; }
+.rules p { margin: 0; }
+.flavor {
+  align-self: flex-start;
+  white-space: pre-line;
+  font-style: italic;
+  color: var(--muted);
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.stats { font-family: var(--display); font-weight: 700; font-size: 1.15rem; }
+
+.legalities h2 { font-family: var(--body); font-size: 0.95rem; font-weight: 700; margin: 0 0 0.4rem; letter-spacing: 0; }
+.legalities ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.1rem 0.95rem; font-size: 0.9rem; }
+.legalities li { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.legalities li:not(.legal, .restricted) { color: var(--muted); font-weight: 500; }
+.legality-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #c8463c; }
+.legality-dot.legal { background: #3fa34d; }
+.legality-dot.restricted { background: #d39b1f; }
+
+.released { font-style: italic; font-weight: 700; font-size: 0.9rem; }
+
+/* Another card, then Save to, on one row when they fit. */
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
-.save { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.save label { font-weight: 600; width: 100%; font-size: 0.9rem; }
-.save select, .save input { flex: 1 1 10rem; min-width: 0; }
-.save-status { margin: 0; color: var(--muted); min-height: 1.5em; font-size: 0.9rem; }
+.save { flex: 1 1 18rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-width: 0; }
+.save label { font-weight: 600; font-size: 0.9rem; }
+.save select, .save input { flex: 1 1 8rem; min-width: 0; }
+.save-status { width: 100%; margin: 0; color: var(--muted); min-height: 1.5em; font-size: 0.9rem; }
+.save-status:empty { display: none; }
 
 /* Loading: a card-shaped placeholder. */
 .loading { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
@@ -239,11 +344,14 @@ input[type="number"] { width: 6.5rem; }
 
 /* Narrow screens: the card first, its details under it. */
 @media (max-width: 760px) {
-  .card-area { gap: 1.5rem; padding-top: 0.25rem; }
-  .card-info { align-items: center; text-align: center; }
-  .save { justify-content: center; }
-  .save label { text-align: center; }
+  .card-area { gap: 1.75rem; padding-top: 0.25rem; }
+  .card-stack { display: none; }
   .bar { padding-block: 0.75rem; }
+  .bar-centered { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand actions" "summary summary"; }
+  .bar-centered .brand { grid-area: brand; font-size: 1.1rem; }
+  .bar-centered .actions { grid-area: actions; }
+  .bar-centered .summary { grid-area: summary; }
+  .credits-split, .credits-split p:last-child { justify-content: center; text-align: center; }
 }
 
 /* Dialogs ------------------------------------------------------------------------ */

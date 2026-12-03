@@ -7,13 +7,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { makeSnapshot } from "../../src/lib/cards.js";
-import { tintFor, tintName } from "../../src/ext/tint.js";
+import { legalityRows } from "../../src/ext/card-details.js";
+import { tintFor } from "../../src/ext/tint.js";
 import { fixture, launch } from "./harness.js";
 
 const SIZES = [{ width: 390, height: 844 }, { width: 1280, height: 800 }];
 const SCHEMES = ["light", "dark"];
 const FIRST = fixture("card-normal");
-const FIRST_TINT = tintFor(makeSnapshot(FIRST, "2026-01-01T00:00:00.000Z"));
+const FIRST_SNAP = makeSnapshot(FIRST, "2026-01-01T00:00:00.000Z");
+const FIRST_TINT = tintFor(FIRST_SNAP);
 
 const shot = async (page, name) => {
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`), fullPage: true });
@@ -81,6 +83,76 @@ async function assertCredits(page) {
   assert.match(await page.locator("#fan-notice").innerText(), /unofficial Fan Content/);
 }
 
+/** On a wide screen the details panel sits beside the card; on a phone, under it. */
+async function assertPanelFits(page, viewport) {
+  const [img, panel] = await page.evaluate(() => [".card-figure", ".card-panel"].map((s) => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+  }));
+  if (viewport.width >= 1000) assert.ok(panel.left >= img.right, "the panel is beside the card");
+  else assert.ok(panel.top >= img.bottom, "the panel is under the card");
+  assert.ok(panel.right <= viewport.width, "the panel fits the screen");
+}
+
+test("the new tab page shows the card's details in a panel beside it", async () => {
+  const app = await launch();
+  try {
+    const page = await app.open("newtab.html");
+    await page.locator("img.card-image").waitFor();
+    const panel = page.locator(".card-panel");
+
+    // The name, with the mana cost as pips that a screen reader can name.
+    assert.equal(await panel.getByRole("heading", { level: 1 }).innerText(), FIRST.name.toUpperCase());
+    assert.equal(await panel.locator(".mana-cost").getByRole("img", { name: "green mana" }).count(), 1);
+
+    await panel.getByText(FIRST.set_name, { exact: true }).waitFor();
+    await panel.getByText(FIRST.type_line, { exact: true }).waitFor();
+
+    // Rules text keeps its symbols as pips, and the words between them.
+    const rules = panel.locator(".rules");
+    assert.equal(await rules.getByRole("img", { name: "tap" }).count(), 1);
+    assert.equal(await rules.getByRole("img", { name: "green mana" }).count(), 1);
+    assert.match(await rules.innerText(), /: Add/);
+
+    assert.equal(await panel.locator(".flavor").innerText(), FIRST.flavor_text);
+    await panel.getByText(`${FIRST.power}/${FIRST.toughness}`, { exact: true }).waitFor();
+
+    // Legalities: legal formats first, and the status is in words, not only a color.
+    const formats = panel.getByRole("list", { name: "Formats" }).getByRole("listitem");
+    const items = await formats.allInnerTexts();
+    assert.equal(items.length, legalityRows(FIRST_SNAP.legalities).length);
+    const legalNames = await formats.filter({ has: page.locator(".legality-dot.legal") }).allInnerTexts();
+    assert.ok(legalNames.length > 0);
+    assert.deepEqual(items.slice(0, legalNames.length), legalNames, "legal formats come first");
+    assert.match(await formats.first().getAttribute("aria-label") ?? "", /: Legal$/);
+
+    await panel.getByText("Released November 15, 2024").waitFor();
+
+    // The artist credit is under the card, not on it.
+    const caption = page.locator(".card-figure figcaption");
+    assert.equal(await caption.innerText(), `Illustrated by ${FIRST.artist}`);
+    const [imgBottom, capTop] = await page.evaluate(() => [
+      document.querySelector("img.card-image").getBoundingClientRect().bottom,
+      document.querySelector(".card-figure figcaption").getBoundingClientRect().top,
+    ]);
+    assert.ok(capTop >= imgBottom, "the credit is below the image");
+
+    // Cards stacked behind the card are decoration only, and stay behind it.
+    await assertWholeImage(page);
+    assert.equal(await page.locator(".card-stack").getAttribute("aria-hidden"), "true");
+
+    // The name of the extension is in the middle of the top bar.
+    const brand = await page.locator(".brand").boundingBox();
+    assert.ok(Math.abs(brand.x + brand.width / 2 - 640) < 4, "the name is centered");
+
+    await shot(page, "newtab-panel");
+    assert.deepEqual(app.log.errors, []);
+    assert.deepEqual(app.log.blocked, []);
+  } finally {
+    await app.close();
+  }
+});
+
 for (const viewport of SIZES) {
   for (const colorScheme of SCHEMES) {
     const name = `${viewport.width}-${colorScheme}`;
@@ -90,8 +162,8 @@ for (const viewport of SIZES) {
         const page = await app.open("newtab.html");
         await assertWholeImage(page);
         assert.equal(await page.locator("html").getAttribute("data-tint"), FIRST_TINT);
-        await page.getByText(`${tintName(FIRST_TINT)} card`).waitFor();
         await assertNoSideScroll(page);
+        await assertPanelFits(page, viewport);
         await assertCredits(page);
         await assertFonts(page);
         await shot(page, `newtab-${name}`);
