@@ -20,7 +20,9 @@ To get a new version, pull the changes, then select the reload button on the ext
 
 ### See a random card
 
-Each new tab shows one card that matches your filters. With no filters, any card can come up. The page takes a soft color from the card's color identity: white, blue, black, red, green, gold for multicolor cards, or gray for colorless cards. The color comes from the card data, and nothing covers the card image. To see a different card without a new tab, select **Another card**. For a card with two faces, select **Turn over** to see the back. Select the card name to open the card on Scryfall.
+Each new tab shows one card that matches your filters. With no filters, any card can come up. The card sits on the left, with the artist's name under it. A panel on the right shows the card's set and rarity, its name and mana cost, its type line, rules text, flavor text, and power and toughness (or loyalty or defense). Under those, **Formats** shows where the card is legal: a green dot for legal, amber for restricted, and red for banned or not legal. Legal formats come first. The panel ends with the card's release date.
+
+The page takes a soft color from the card's color identity: white, blue, black, red, green, gold for multicolor cards, or gray for colorless cards. The color comes from the card data, and nothing covers the card image. To see a different card without a new tab, select **Another card**. For a card with two faces, select **Turn over** to see the back. Select the card name to open the card on Scryfall.
 
 ### Set the filters
 
@@ -94,7 +96,7 @@ The extension asks Chrome for two permissions: `storage`, and access to `https:/
 
 ## How it works
 
-- **New tab page** (`newtab.html`, `src/ext/newtab.js`): shows the card, the Save form, and the Filters dialog.
+- **New tab page** (`newtab.html`, `src/ext/newtab.js`): shows the card, the details panel, the Save form, and the Filters dialog. `src/ext/card-details.js` turns legalities, the release date, and stats into words, and `src/ext/mana.js` reads mana symbols such as `{G}` and `{T}` so the page can draw them as pips.
 - **Lists page** (`lists.html`, `src/ext/lists-page.js`): lists, Arena text, and backups.
 - **Service worker** (`background.js`, `src/ext/card-source.js`): gets the cards. All tabs share its one request queue, so the extension keeps to Scryfall's rate limits when many tabs open. It keeps two cards ready for the current filters, so a new tab shows a card at once. When the filters change, it drops those cards.
 - **Saved data** (`src/ext/store.js`): filters, lists, history, settings, and the sync connection in `chrome.storage.local`.
@@ -127,7 +129,7 @@ The extension has no build step and no dependencies. You need [Node.js](https://
 npm test
 ```
 
-The tests in `tests/lib/` are Cascade's tests for the copied modules, from Cascade commit `83102c5`, with only the import paths changed. The tests that need Cascade's own storage, stats, or links modules stay in Cascade. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, sync, the color palettes, and checks on the manifest and the pages. The saved Scryfall and GitHub responses in `tests/fixtures/` come from Cascade.
+The tests in `tests/lib/` are Cascade's tests for the copied modules, from Cascade commit `83102c5`, with only the import paths changed. The tests that need Cascade's own storage, stats, or links modules stay in Cascade. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, sync, the color palettes, mana symbols, the details panel, and checks on the manifest and the pages. The saved Scryfall and GitHub responses in `tests/fixtures/` come from Cascade.
 
 The browser tests in `tests/ui/` load the unpacked extension in Chromium with [Playwright](https://playwright.dev), which is a dev dependency for these tests only. They answer Scryfall and GitHub requests with saved responses, and they fail if any request leaves the browser, so they send nothing to Scryfall or GitHub.
 
