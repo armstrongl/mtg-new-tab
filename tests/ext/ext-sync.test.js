@@ -158,3 +158,40 @@ test("filters saved before this version, with no change date, still sync to an e
   await sync.connect(CONN);
   assert.equal(settingsFile(gh).criteria.format, "vintage");
 });
+
+test("a new service worker still waits a minute before it syncs for a new tab", async () => {
+  const clock = fakeClock();
+  const gh = fakeGitHub();
+  const area = fakeArea();
+  const store = createStore(area, clock);
+  const session = new Map();
+  const attempts = { get: async () => session.get("t") ?? 0, set: async (ms) => { session.set("t", ms); } };
+  const make = () => createExtSync({ store, clock, attempts, nowMs: () => 5_000_000,
+    makeClient: (token) => createGitHub({ token, fetchImpl: (u, i) => gh.fetch(u, i) }) });
+  await make().connect(CONN);
+  const before = gh.requests.length;
+  // Chrome stopped the worker, and a new one starts with nothing in memory.
+  assert.equal(await make().syncOnOpen(), null);
+  assert.equal(gh.requests.length, before);
+});
+
+test("two syncs at the same time run one after the other, with no conflict on the filters file", async () => {
+  const clock = fakeClock();
+  const gh = fakeGitHub();
+  const d = device(gh, clock);
+  await d.sync.connect(CONN);
+  await d.store.setCriteria({ ...emptyCriteria(), format: "modern" });
+  const [a, b] = await Promise.all([d.sync.syncNow(), d.sync.syncNow()]);
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(settingsFile(gh).criteria.format, "modern");
+  assert.equal((await d.sync.status()).lastError ?? null, null);
+});
+
+test("connect reads the sync file once", async () => {
+  const gh = fakeGitHub();
+  const d = device(gh, fakeClock());
+  await d.sync.connect(CONN);
+  const reads = gh.requests.filter((r) => r.method === "GET" && r.path.endsWith(SYNC_FILE_NAME)).length;
+  assert.equal(reads, 1);
+});

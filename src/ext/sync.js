@@ -42,13 +42,16 @@ const settingsFileText = (criteria, criteriaChangedAt) =>
  *   onLocalChange?: () => (void|Promise<void>),
  *   onFiltersChange?: () => (void|Promise<void>),
  *   nowMs?: () => number,
+ *   attempts?: {get: () => Promise<number>, set: (ms: number) => Promise<void>},
  * }} deps
  *   onLocalChange runs when a sync changed lists on this device.
  *   onFiltersChange runs when a sync brought in newer filters.
+ *   attempts keeps the time of the last sync. Give it session storage in
+ *   the service worker, because Chrome stops an idle worker and its memory
+ *   is lost.
  */
-export function createExtSync({ store, makeClient, clock = defaultClock, onLocalChange = () => {}, onFiltersChange = () => {}, nowMs = () => Date.now() }) {
+export function createExtSync({ store, makeClient, clock = defaultClock, onLocalChange = () => {}, onFiltersChange = () => {}, nowMs = () => Date.now(), attempts = memoryAttempts() }) {
   const syncer = createSyncer({ storage: { ...store, importAll: store.importBackup }, makeClient, clock, onLocalChange });
-  let lastAttempt = 0;
 
   /** Pulls and pushes the filters. Returns true when newer filters came in. */
   async function syncFilters() {
@@ -82,11 +85,8 @@ export function createExtSync({ store, makeClient, clock = defaultClock, onLocal
     }
   }
 
-  /** The lists first, with Cascade's cycle, then the filters. */
-  async function syncNow() {
-    lastAttempt = nowMs();
-    const lists = await syncer.syncNow();
-    if (!lists.ok) return lists;
+  /** Syncs the filters, and keeps the error on the connection if that fails. */
+  async function filtersStep(lists) {
     try {
       return { ...lists, filtersChanged: await syncFilters() };
     } catch (e) {
@@ -97,21 +97,50 @@ export function createExtSync({ store, makeClient, clock = defaultClock, onLocal
     }
   }
 
+  /** The lists first, with Cascade's cycle, then the filters. */
+  async function cycle() {
+    await attempts.set(nowMs());
+    const lists = await syncer.syncNow();
+    return lists.ok ? filtersStep(lists) : lists;
+  }
+
+  // One sync at a time, as in Cascade's cycle: a sync asked for during a
+  // sync runs once after it, so two syncs never write the filters file at
+  // the same time.
+  let running = null;
+  let queued = null;
+  function syncNow() {
+    if (!running) {
+      running = cycle()
+        .catch(() => ({ ok: false, error: "server" }))
+        .finally(() => { running = null; });
+      return running;
+    }
+    if (!queued) {
+      queued = running.then(() => {
+        queued = null;
+        return syncNow();
+      });
+    }
+    return queued;
+  }
+
   return {
     syncNow,
 
     /** For a new tab: syncs if connected and the last sync started over a minute ago. */
     async syncOnOpen() {
-      if (!(await store.getSyncState()) || nowMs() - lastAttempt < SYNC_ON_SHOW_MS) return null;
+      if (!(await store.getSyncState()) || nowMs() - (await attempts.get()) < SYNC_ON_SHOW_MS) return null;
       return syncNow();
     },
 
     /** Checks the repository and the token, then syncs. Keeps nothing if that fails. */
     async connect(conn) {
-      lastAttempt = nowMs();
+      await attempts.set(nowMs());
+      // Cascade's connect already syncs the lists, so only the filters are left.
       const r = await syncer.connect(conn);
       if (!r.ok) return r;
-      const all = await syncNow();
+      const all = await filtersStep(r);
       if (!all.ok && all.error === "bad-file") await syncer.disconnect();
       return all;
     },
@@ -134,4 +163,10 @@ export function createExtSync({ store, makeClient, clock = defaultClock, onLocal
     listBackups: () => syncer.listBackups(),
     readBackup: (path) => syncer.readBackup(path),
   };
+}
+
+/** Keeps the time of the last sync in memory, for tests and pages. */
+function memoryAttempts() {
+  let last = 0;
+  return { get: async () => last, set: async (ms) => { last = ms; } };
 }
