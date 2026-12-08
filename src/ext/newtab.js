@@ -209,6 +209,8 @@ dialog.addEventListener("close", async () => {
 });
 
 document.getElementById("filters-button").addEventListener("click", openFilters);
+// Cancel is not a submit button, so that Enter in a text field saves the filters.
+document.getElementById("filters-cancel").addEventListener("click", () => dialog.close("cancel"));
 
 showSummary();
 loadCard();
