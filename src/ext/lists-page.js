@@ -88,7 +88,7 @@ function renderList(list) {
       "on:submit": async (e) => {
         e.preventDefault();
         if (!nameInput.value.trim()) return;
-        await store.saveList(renameList(list, nameInput.value));
+        await store.changeList(list.id, (l) => renameList(l, nameInput.value));
         render();
       },
     }, nameInput, h("button", { type: "submit" }, "Rename")),
@@ -125,8 +125,12 @@ function renderList(list) {
   }
 
   const rows = sortEntries(list.entries, "name").map((entry) => {
-    const change = async (changes) => {
-      await store.saveList(updateEntry(list, entry.id, changes));
+    // Each change starts from the saved list, so quick clicks all count.
+    const change = async (by) => {
+      await store.changeList(list.id, (l) => {
+        const saved = l.entries.find((e) => e.id === entry.id);
+        return saved ? updateEntry(l, entry.id, { quantity: Math.max(1, saved.quantity + by) }) : l;
+      });
       render();
     };
     const thumb = entry.card.images[0]?.small;
@@ -138,17 +142,17 @@ function renderList(list) {
       h("span", { class: "qty" },
         h("button", {
           type: "button", "aria-label": `One less ${entry.card.name}`, disabled: entry.quantity <= 1,
-          "on:click": () => change({ quantity: entry.quantity - 1 }),
+          "on:click": () => change(-1),
         }, "−"),
         h("span", {}, String(entry.quantity)),
         h("button", {
           type: "button", "aria-label": `One more ${entry.card.name}`,
-          "on:click": () => change({ quantity: entry.quantity + 1 }),
+          "on:click": () => change(1),
         }, "+")),
       h("button", {
         type: "button", class: "link",
         "on:click": async () => {
-          await store.saveList(removeEntry(list, entry.id));
+          await store.changeList(list.id, (l) => removeEntry(l, entry.id));
           render();
         },
       }, "Remove"));

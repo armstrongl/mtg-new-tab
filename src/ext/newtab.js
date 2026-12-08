@@ -148,14 +148,14 @@ async function renderCard(card) {
         return;
       }
       list = createList(name);
+      await store.saveList(addCard(list, card));
     } else {
-      list = (await store.getLists()).find((l) => l.id === listSelect.value);
+      list = await store.changeList(listSelect.value, (l) => addCard(l, card));
       if (!list) {
         saveStatus.textContent = "That list is gone. Choose another list.";
         return;
       }
     }
-    await store.saveList(addCard(list, card));
     saveStatus.textContent = `Saved to ${list.name}.`;
     if (listSelect.value === NEW_LIST) await renderCard(card);
   }
