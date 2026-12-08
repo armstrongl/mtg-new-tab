@@ -4,7 +4,7 @@
 
 import { CARD_TYPES, COLORS, COLOR_NAMES, FORMAT_KEYS, FORMAT_NAMES, RARITIES } from "../lib/config.js";
 import { buildQuery, filterChips, nextColorMode, normalizeCriteria, scryfallSearchUrl, usesIdentity } from "../lib/query.js";
-import { clear, h } from "./dom.js";
+import { clear, h, keepFocus } from "./dom.js";
 import { PRESETS, matchPreset } from "./presets.js";
 
 const GAMES = [["", "Any game"], ["arena", "MTG Arena"], ["mtgo", "Magic Online"], ["paper", "Paper"]];
@@ -48,6 +48,7 @@ export function mountFiltersForm(root, initial) {
 
   function field(label, control, help) {
     const cid = control.id || (control.id = id("field"));
+    control.dataset.focus ??= `field:${label}`;
     return h("div", { class: "field" }, h("label", { for: cid }, label), control, help ? h("p", { class: "help" }, help) : null);
   }
 
@@ -59,7 +60,7 @@ export function mountFiltersForm(root, initial) {
         const cid = id(value);
         return h("span", { class: "check" },
           h("input", {
-            type: "checkbox", id: cid, value, checked: selected.includes(value),
+            type: "checkbox", id: cid, value, checked: selected.includes(value), "data-focus": `${name}:${value}`,
             "data-color": colors ? value : null,
             "on:change": (e) => onChange(value, e.target.checked),
           }),
@@ -81,7 +82,8 @@ export function mountFiltersForm(root, initial) {
 
   function update(changes, { rerender = false } = {}) {
     c = normalizeCriteria({ ...c, ...changes });
-    if (rerender) render();
+    // Drawing the form again keeps the focus on the control that changed it.
+    if (rerender) keepFocus(root, render);
     else renderPreview();
   }
 
@@ -146,7 +148,7 @@ export function mountFiltersForm(root, initial) {
         })),
         h("span", { class: "check" },
           h("input", {
-            type: "checkbox", id: "f-identity", checked: c.useIdentity,
+            type: "checkbox", id: "f-identity", checked: c.useIdentity, "data-focus": "identity",
             "on:change": (e) => {
               const fit = identityChange(c, e.target.checked, autoMode);
               autoMode = fit.auto;

@@ -29,6 +29,7 @@ async function showSummary() {
 }
 
 function status(text, ...extra) {
+  document.getElementById("announce").textContent = text;
   clear(area);
   area.append(h("div", { class: "status" }, h("p", {}, text), ...extra));
 }
@@ -41,7 +42,11 @@ function loading() {
     h("p", { class: "status" }, "Getting a card…")));
 }
 
+const announce = document.getElementById("announce");
+
 async function loadCard() {
+  // "Another card" goes away while the next card loads. Put focus back on it after.
+  const hadFocus = document.activeElement instanceof HTMLElement && document.activeElement.dataset.focus === "another";
   loading();
   /** @type {import("./card-source.js").NextResult} */
   let result;
@@ -50,16 +55,21 @@ async function loadCard() {
   } catch {
     result = { error: { kind: "extension", message: "The extension couldn't get a card. Reload the page and try again." }, query: "" };
   }
+  // No answer at all means the service worker stopped before it replied.
+  if (!result) result = { error: { kind: "extension", message: "The extension couldn't get a card. Reload the page and try again." }, query: "" };
   if ("error" in result) {
     current = null;
     status(result.error.message,
       h("p", { class: "actions" },
-        h("button", { type: "button", "on:click": loadCard }, "Try again"),
+        h("button", { type: "button", "data-focus": "another", "on:click": loadCard }, "Try again"),
         h("button", { type: "button", "on:click": openFilters }, "Change filters")));
+    if (hadFocus) area.querySelector('[data-focus="another"]')?.focus();
     return;
   }
   current = result.card;
   await renderCard(result.card);
+  announce.textContent = `Showing ${result.card.name}.`;
+  if (hadFocus) area.querySelector('[data-focus="another"]')?.focus();
 }
 
 /** A mana symbol as a pip in its colors, with words for a screen reader. */
@@ -184,7 +194,7 @@ async function renderCard(card) {
       legalities(card),
       released ? h("p", { class: "released" }, `Released ${released}`) : null,
       h("div", { class: "panel-actions" },
-        h("button", { type: "button", class: "primary", "on:click": loadCard }, "Another card"),
+        h("button", { type: "button", class: "primary", "data-focus": "another", "on:click": loadCard }, "Another card"),
         h("form", { class: "save", "on:submit": save },
           h("label", { for: "list-select" }, "Save to"),
           listSelect, nameInput,
