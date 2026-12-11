@@ -32,7 +32,7 @@
         <p>The file works in Cascade too. To import one, select Import backup or drop the file on this page.</p>
         <p class="actions">
           <button type="button" id="export-backup">Download backup</button>
-          <label class="button" for="import-file">Import backup</label>
+          <button type="button" id="import-backup">Import backup</button>
           <input type="file" id="import-file" accept="application/json,.json" hidden>
         </p>
         <p id="backup-status" role="status"></p>
@@ -45,7 +45,8 @@
       </section>
     </aside>
 
-    <main id="list-detail" class="list-detail" aria-live="polite"></main>
+    <p id="announce" class="visually-hidden" role="status"></p>
+    <main id="list-detail" class="list-detail"></main>
   </div>
 
   <dialog id="import-dialog" aria-labelledby="import-title">

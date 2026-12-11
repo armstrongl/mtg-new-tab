@@ -24,6 +24,23 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/**
+ * Draws `root` again and keeps the keyboard focus. Before `draw` runs, it
+ * notes the data-focus name of the focused element in `root`. After, it
+ * focuses the new element with that name, so a person who pressed a
+ * button or ticked a box doesn't lose their place.
+ * @param {HTMLElement} root
+ * @param {() => (void|Promise<void>)} draw
+ */
+export async function keepFocus(root, draw) {
+  const active = document.activeElement;
+  const key = active instanceof HTMLElement && root.contains(active) ? active.dataset.focus : undefined;
+  await draw();
+  if (!key) return;
+  const next = [...root.querySelectorAll("[data-focus]")].find((el) => el.dataset.focus === key);
+  if (next instanceof HTMLElement) next.focus();
+}
+
 /** Removes every child of an element. */
 export function clear(el) {
   while (el.firstChild) el.firstChild.remove();

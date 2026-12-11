@@ -4,7 +4,7 @@
 
 import { CARD_TYPES, COLORS, COLOR_NAMES, FORMAT_KEYS, FORMAT_NAMES, RARITIES } from "../lib/config.js";
 import { buildQuery, filterChips, nextColorMode, normalizeCriteria, scryfallSearchUrl, usesIdentity } from "../lib/query.js";
-import { clear, h } from "./dom.js";
+import { clear, h, keepFocus } from "./dom.js";
 import { PRESETS, matchPreset } from "./presets.js";
 
 const GAMES = [["", "Any game"], ["arena", "MTG Arena"], ["mtgo", "Magic Online"], ["paper", "Paper"]];
@@ -16,6 +16,20 @@ const toNumber = (v) => (v === "" ? null : Number(v));
 export function summary(criteria) {
   const chips = filterChips(criteria);
   return chips.length ? chips.map((c) => c.label).join(" · ") : "Any card";
+}
+
+/**
+ * The changes when Use color identity turns on or off, by hand or with a
+ * format. A color match that the form chose follows identity, as in
+ * Cascade: At least without identity, At most with it.
+ * @param {import("../lib/query.js").Criteria} c
+ * @param {boolean} useIdentity
+ * @param {boolean} auto True when the form chose the current color match.
+ * @returns {{changes: Partial<import("../lib/query.js").Criteria>, auto: boolean}}
+ */
+export function identityChange(c, useIdentity, auto) {
+  const next = nextColorMode({ mode: c.colorMode, anyColor: c.colors.length > 0, identity: useIdentity, auto });
+  return { changes: { useIdentity, colorMode: next.mode }, auto: next.auto };
 }
 
 /**
@@ -34,6 +48,7 @@ export function mountFiltersForm(root, initial) {
 
   function field(label, control, help) {
     const cid = control.id || (control.id = id("field"));
+    control.dataset.focus ??= `field:${label}`;
     return h("div", { class: "field" }, h("label", { for: cid }, label), control, help ? h("p", { class: "help" }, help) : null);
   }
 
@@ -45,7 +60,7 @@ export function mountFiltersForm(root, initial) {
         const cid = id(value);
         return h("span", { class: "check" },
           h("input", {
-            type: "checkbox", id: cid, value, checked: selected.includes(value),
+            type: "checkbox", id: cid, value, checked: selected.includes(value), "data-focus": `${name}:${value}`,
             "data-color": colors ? value : null,
             "on:change": (e) => onChange(value, e.target.checked),
           }),
@@ -67,7 +82,8 @@ export function mountFiltersForm(root, initial) {
 
   function update(changes, { rerender = false } = {}) {
     c = normalizeCriteria({ ...c, ...changes });
-    if (rerender) render();
+    // Drawing the form again keeps the focus on the control that changed it.
+    if (rerender) keepFocus(root, render);
     else renderPreview();
   }
 
@@ -109,7 +125,11 @@ export function mountFiltersForm(root, initial) {
         field("Legal in", select(
           [["", "Any format"], ...FORMAT_KEYS.filter((k) => FORMAT_NAMES[k]).map((k) => [k, FORMAT_NAMES[k]])],
           c.format ?? "",
-          (v) => update({ format: v || null, useIdentity: usesIdentity(v) ? true : c.useIdentity }, { rerender: true }))),
+          (v) => {
+            const fit = identityChange(c, usesIdentity(v) ? true : c.useIdentity, autoMode);
+            autoMode = fit.auto;
+            update({ format: v || null, ...fit.changes }, { rerender: true });
+          })),
         field("Game", select(GAMES, c.game ?? "", (v) => update({ game: v || null }, { rerender: true })))),
       checkboxes("Colors",
         [...COLORS.map((x) => [x, COLOR_NAMES[x]]), ["colorless", "Colorless"]],
@@ -128,8 +148,12 @@ export function mountFiltersForm(root, initial) {
         })),
         h("span", { class: "check" },
           h("input", {
-            type: "checkbox", id: "f-identity", checked: c.useIdentity,
-            "on:change": (e) => update({ useIdentity: e.target.checked }, { rerender: true }),
+            type: "checkbox", id: "f-identity", checked: c.useIdentity, "data-focus": "identity",
+            "on:change": (e) => {
+              const fit = identityChange(c, e.target.checked, autoMode);
+              autoMode = fit.auto;
+              update(fit.changes, { rerender: true });
+            },
           }),
           h("label", { for: "f-identity" }, "Use color identity (Commander and Brawl)"))),
       checkboxes("Card types", CARD_TYPES.map((t) => [t, cap(t)]), c.types,

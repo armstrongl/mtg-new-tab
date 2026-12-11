@@ -36,6 +36,15 @@ export const KEYS = Object.freeze({
  * @param {import("../lib/lists.js").Clock} [clock]
  */
 export function createStore(area, clock = defaultClock) {
+  // Changes that read, change and write the same key run one at a time, so
+  // two quick changes in one page or worker can't overwrite each other.
+  let chain = Promise.resolve();
+  const serial = (fn) => {
+    const run = chain.then(fn, fn);
+    chain = run.catch(() => {});
+    return run;
+  };
+
   async function read(key, fallback) {
     const got = await area.get(key);
     return got[key] === undefined ? fallback : got[key];
@@ -86,7 +95,11 @@ export function createStore(area, clock = defaultClock) {
    * Adds the list, or replaces the list with the same ID, and dates the
    * change. Saving a deleted list again undoes the delete, as in Cascade.
    */
-  async function saveList(list) {
+  function saveList(list) {
+    return serial(() => writeList(list));
+  }
+
+  async function writeList(list) {
     const saved = { ...list, updatedAt: clock.now() };
     const lists = await getLists();
     const i = lists.findIndex((l) => l.id === list.id);
@@ -96,8 +109,30 @@ export function createStore(area, clock = defaultClock) {
     await touchSettings({ lastUsedListId: list.id });
   }
 
+  /**
+   * Reads the stored list again, changes it with `change`, and saves it.
+   * Use this for edits from a page, so that the edit starts from the saved
+   * list and not from the copy that the page drew.
+   * @param {string} id
+   * @param {(list: CardList) => CardList} change
+   * @returns {Promise<CardList|null>} The saved list, or null if it is gone.
+   */
+  function changeList(id, change) {
+    return serial(async () => {
+      const list = (await getLists()).find((l) => l.id === id);
+      if (!list) return null;
+      const next = change(list);
+      await writeList(next);
+      return next;
+    });
+  }
+
   /** Removes the list and keeps a deletion marker, as Cascade does. */
-  async function deleteList(id) {
+  function deleteList(id) {
+    return serial(() => removeList(id));
+  }
+
+  async function removeList(id) {
     const lists = await getLists();
     const deletions = await read(KEYS.deletions, []);
     const settings = await getSettings();
@@ -115,7 +150,11 @@ export function createStore(area, clock = defaultClock) {
   }
 
   /** Adds a drawn card to the history and keeps the newest HISTORY_LIMIT items. */
-  async function addHistory(card, query) {
+  function addHistory(card, query) {
+    return serial(() => writeHistory(card, query));
+  }
+
+  async function writeHistory(card, query) {
     const item = { id: clock.makeId(), card, query, drawnAt: clock.now() };
     const history = [item, ...(await getHistory())].slice(0, HISTORY_LIMIT);
     await area.set({ [KEYS.history]: history });
@@ -231,7 +270,7 @@ export function createStore(area, clock = defaultClock) {
   }
 
   return {
-    getCriteria, setCriteria, getCriteriaChangedAt, markBackedUp, getLists, saveList, deleteList, getHistory, addHistory,
+    getCriteria, setCriteria, getCriteriaChangedAt, markBackedUp, getLists, saveList, changeList, deleteList, getHistory, addHistory,
     getSettings, getAll, exportAll, exportBackup, importBackup,
     // For the sync cycle in src/lib/sync-cycle.js, with the names it uses.
     collect: getAll, writeSynced, getSyncState, saveSyncState, clearSyncState,

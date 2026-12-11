@@ -67,3 +67,24 @@ for (const page of ["newtab.html", "lists.html"]) {
 test("each file in src/lib names its Cascade source in its first line", () => {
   for (const f of jsFiles("src/lib")) assert.match(read(f).split("\n")[0], /^\/\/ Copied from Cascade/, f);
 });
+
+test("Enter in the Filters dialog saves, because Save is the dialog's first submit button", () => {
+  // A form submits with its first submit button when you press Enter in a text field.
+  const html = read("newtab.html");
+  const dialog = html.slice(html.indexOf('<dialog id="filters-dialog"'), html.indexOf("</dialog>"));
+  const firstSubmit = dialog.match(/<button[^>]*type="submit"[^>]*>/);
+  assert.ok(firstSubmit, "the Filters dialog has a submit button");
+  assert.match(firstSubmit[0], /value="save"/);
+});
+
+test("the pages announce short updates, not the whole card or list", () => {
+  for (const page of ["newtab.html", "lists.html"]) {
+    const html = read(page);
+    assert.doesNotMatch(html, /<main[^>]*aria-live/, page);
+    assert.match(html, /<p id="announce" class="visually-hidden" role="status">/, page);
+  }
+});
+
+test("Import backup is a button, so the keyboard can reach it", () => {
+  assert.match(read("lists.html"), /<button type="button" id="import-backup">Import backup<\/button>/);
+});

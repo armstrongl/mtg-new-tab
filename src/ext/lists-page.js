@@ -6,7 +6,7 @@ import { BACKUP_REMINDER_DAYS, FAN_CONTENT_NOTICE } from "../lib/config.js";
 import { arenaText, backupFileName, needsBackupReminder, validateBackup } from "../lib/export.js";
 import { importSummary } from "./backup-info.js";
 import { createList, removeEntry, renameList, sortEntries, totalQuantity, updateEntry } from "../lib/lists.js";
-import { clear, h } from "./dom.js";
+import { clear, h, keepFocus } from "./dom.js";
 import { MESSAGES, send } from "./messages.js";
 import { createStore, KEYS } from "./store.js";
 import { listTint } from "./tint.js";
@@ -39,7 +39,14 @@ async function renderBackupWhen() {
   }
 }
 
-async function render() {
+const announce = document.getElementById("announce");
+
+/** Draws the page again, and keeps the keyboard focus where it was. */
+function render() {
+  return keepFocus(document.body, drawPage);
+}
+
+async function drawPage() {
   renderBackupWhen();
   const lists = [...(await store.getLists())].sort((a, b) => a.name.localeCompare(b.name));
   if (!lists.some((l) => l.id === selectedId)) selectedId = lists[0]?.id ?? null;
@@ -48,7 +55,7 @@ async function render() {
   for (const list of lists) {
     index.append(h("li", {},
       h("button", {
-        type: "button", class: list.id === selectedId ? "selected" : "",
+        type: "button", class: list.id === selectedId ? "selected" : "", "data-focus": `list:${list.id}`,
         "aria-current": list.id === selectedId ? "true" : null,
         "on:click": () => {
           selectedId = list.id;
@@ -88,7 +95,7 @@ function renderList(list) {
       "on:submit": async (e) => {
         e.preventDefault();
         if (!nameInput.value.trim()) return;
-        await store.saveList(renameList(list, nameInput.value));
+        await store.changeList(list.id, (l) => renameList(l, nameInput.value));
         render();
       },
     }, nameInput, h("button", { type: "submit" }, "Rename")),
@@ -125,8 +132,14 @@ function renderList(list) {
   }
 
   const rows = sortEntries(list.entries, "name").map((entry) => {
-    const change = async (changes) => {
-      await store.saveList(updateEntry(list, entry.id, changes));
+    // Each change starts from the saved list, so quick clicks all count.
+    const change = async (by) => {
+      const next = await store.changeList(list.id, (l) => {
+        const saved = l.entries.find((e) => e.id === entry.id);
+        return saved ? updateEntry(l, entry.id, { quantity: Math.max(1, saved.quantity + by) }) : l;
+      });
+      const now = next?.entries.find((e) => e.id === entry.id);
+      if (now) announce.textContent = `${now.quantity} ${now.quantity === 1 ? "copy" : "copies"} of ${entry.card.name}.`;
       render();
     };
     const thumb = entry.card.images[0]?.small;
@@ -138,17 +151,20 @@ function renderList(list) {
       h("span", { class: "qty" },
         h("button", {
           type: "button", "aria-label": `One less ${entry.card.name}`, disabled: entry.quantity <= 1,
-          "on:click": () => change({ quantity: entry.quantity - 1 }),
+          "data-focus": `less:${entry.id}`,
+          "on:click": () => change(-1),
         }, "−"),
         h("span", {}, String(entry.quantity)),
         h("button", {
           type: "button", "aria-label": `One more ${entry.card.name}`,
-          "on:click": () => change({ quantity: entry.quantity + 1 }),
+          "data-focus": `more:${entry.id}`,
+          "on:click": () => change(1),
         }, "+")),
       h("button", {
         type: "button", class: "link",
         "on:click": async () => {
-          await store.saveList(removeEntry(list, entry.id));
+          await store.changeList(list.id, (l) => removeEntry(l, entry.id));
+          announce.textContent = `Removed ${entry.card.name}.`;
           render();
         },
       }, "Remove"));
@@ -197,6 +213,7 @@ async function offerImport(parsed, statusEl) {
   importDialog.showModal();
 }
 
+document.getElementById("import-backup").addEventListener("click", () => document.getElementById("import-file").click());
 document.getElementById("import-file").addEventListener("change", async (e) => {
   const input = /** @type {HTMLInputElement} */ (e.target);
   const file = input.files?.[0];
@@ -248,7 +265,11 @@ let redraw = null;
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local" || !(KEYS.lists in changes)) return;
   clearTimeout(redraw);
-  redraw = setTimeout(render, 100);
+  redraw = setTimeout(function drawWhenFree() {
+    // Don't wipe a list name that the person is typing. Try again later.
+    const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.type === "text";
+    redraw = typing ? setTimeout(drawWhenFree, 1000) : (render(), null);
+  }, 100);
 });
 
 mountSyncPanel({

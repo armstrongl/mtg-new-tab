@@ -148,3 +148,43 @@ test("saving a list dates the change and removes its deletion marker, as Cascade
   const [saved] = await store.getLists();
   assert.ok(saved.updatedAt > list.updatedAt);
 });
+
+test("quick quantity changes all count, because each one starts from the saved list", async () => {
+  const { store, clock } = setup();
+  const list = addCard(createList("Blue", "collection", clock), snap("card-normal"), {}, clock);
+  await store.saveList(list);
+  const entryId = list.entries[0].id;
+  const plusOne = (l) => ({ ...l, entries: l.entries.map((e) => (e.id === entryId ? { ...e, quantity: e.quantity + 1 } : e)) });
+  // Three clicks before any of them finishes.
+  await Promise.all([store.changeList(list.id, plusOne), store.changeList(list.id, plusOne), store.changeList(list.id, plusOne)]);
+  const [saved] = await store.getLists();
+  assert.equal(saved.entries[0].quantity, list.entries[0].quantity + 3);
+});
+
+test("a change to a list doesn't drop a card that was saved after the page drew it", async () => {
+  const { store, clock } = setup();
+  const list = createList("Blue", "collection", clock);
+  await store.saveList(addCard(list, snap("card-normal"), {}, clock));
+  const drawn = (await store.getLists())[0];
+  // Another tab saves a second card.
+  await store.saveList(addCard(drawn, snap("card-flyer"), {}, clock));
+  await store.changeList(list.id, (l) => ({ ...l, name: "Blues" }));
+  const [saved] = await store.getLists();
+  assert.equal(saved.name, "Blues");
+  assert.equal(saved.entries.length, 2);
+});
+
+test("changing a list that was deleted does nothing", async () => {
+  const { store, clock } = setup();
+  const list = createList("Blue", "collection", clock);
+  await store.saveList(list);
+  await store.deleteList(list.id);
+  assert.equal(await store.changeList(list.id, (l) => l), null);
+  assert.deepEqual(await store.getLists(), []);
+});
+
+test("history items drawn at the same time are all kept", async () => {
+  const { store } = setup();
+  await Promise.all([store.addHistory(snap("card-normal"), "q"), store.addHistory(snap("card-flyer"), "q")]);
+  assert.equal((await store.getHistory()).length, 2);
+});

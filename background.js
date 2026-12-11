@@ -28,8 +28,17 @@ const client = createClient({
 
 const source = createCardSource({ client, store, area: chrome.storage.local, errorMessage });
 
+// The time of the last sync, kept in session storage so that the
+// once-a-minute limit for new tabs holds after Chrome restarts the worker.
+const SYNC_ATTEMPT_KEY = "lastSyncAttemptMs";
+const attempts = {
+  get: async () => (await chrome.storage.session.get(SYNC_ATTEMPT_KEY))[SYNC_ATTEMPT_KEY] ?? 0,
+  set: (ms) => chrome.storage.session.set({ [SYNC_ATTEMPT_KEY]: ms }),
+};
+
 const sync = createExtSync({
   store,
+  attempts,
   makeClient: (token) => createGitHub({ token }),
   // Filters from another device: the buffered cards are for the old filters.
   onFiltersChange: async () => {
@@ -84,8 +93,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;
   if (message?.type === MESSAGES.next) {
     source.next().then(sendResponse);
-    // A new tab is also a time to sync, at most once a minute.
-    sync.syncOnOpen().catch(() => {});
+    // A new tab is also a time to sync, at most once a minute. Remember
+    // what it synced, so the change timer doesn't sync the same data again.
+    sync.syncOnOpen()
+      .then(async (r) => { if (r?.ok) lastSeen = await syncedData(); })
+      .catch(() => {});
     return true;
   }
   if (message?.type === MESSAGES.filtersChanged) {
