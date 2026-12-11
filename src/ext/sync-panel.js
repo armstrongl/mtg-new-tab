@@ -5,6 +5,7 @@
 
 import { parseRepo, syncErrorText, tokenUrl } from "../lib/sync.js";
 import { clear, h } from "./dom.js";
+import { askForGitHub } from "./github-permission.js";
 import { GITHUB_ORIGINS, MESSAGES, send } from "./messages.js";
 
 /**
@@ -55,8 +56,8 @@ export function mountSyncPanel({ panel, statusEl, offerImport, onListsChanged })
       const token = tokenInput.value.trim();
       if (!token) return say("Paste a token. Select Create a token to make one.");
       // Chrome asks for GitHub here, from the click, and only the first time.
-      const granted = (await chrome.permissions.contains({ origins: GITHUB_ORIGINS }))
-        || (await chrome.permissions.request({ origins: GITHUB_ORIGINS }));
+      // Nothing may await before this request (src/ext/github-permission.js).
+      const granted = await askForGitHub();
       if (!granted) return say("Sync needs access to GitHub. Select Connect again, then select Allow.");
       say("Connecting…");
       const r = await send({ type: MESSAGES.syncConnect, ...repo, token });
