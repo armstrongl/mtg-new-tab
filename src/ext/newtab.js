@@ -8,6 +8,7 @@ import { savedIn, savedIndex } from "../lib/saved.js";
 import { legalityRows, releasedLabel, statLine } from "./card-details.js";
 import { clear, h } from "./dom.js";
 import { mountFiltersForm, summary } from "./filters-form.js";
+import { guarded, SOMETHING_FAILED } from "./guard.js";
 import { splitSymbols, symbolColors, symbolLabel } from "./mana.js";
 import { MESSAGES, send } from "./messages.js";
 import { createStore } from "./store.js";
@@ -147,7 +148,7 @@ async function renderCard(card) {
   const saveStatus = h("p", { class: "save-status", role: "status" },
     places.length ? `Saved in ${places.map((p) => p.listName).join(", ")}.` : "");
 
-  async function save(e) {
+  const save = guarded(async (e) => {
     e.preventDefault();
     let list;
     if (listSelect.value === NEW_LIST) {
@@ -168,7 +169,7 @@ async function renderCard(card) {
     }
     saveStatus.textContent = `Saved to ${list.name}.`;
     if (listSelect.value === NEW_LIST) await renderCard(card);
-  }
+  }, () => { saveStatus.textContent = "The card couldn't be saved. Reload the page and try again."; });
 
   const tint = tintFor(card);
   document.documentElement.dataset.tint = tint;
@@ -210,15 +211,15 @@ async function openFilters() {
   dialog.showModal();
 }
 
-dialog.addEventListener("close", async () => {
+dialog.addEventListener("close", guarded(async () => {
   if (dialog.returnValue !== "save" || !form) return;
   await store.setCriteria(form.get());
   await send({ type: MESSAGES.filtersChanged });
   await showSummary();
   await loadCard();
-});
+}, () => status(SOMETHING_FAILED)));
 
-document.getElementById("filters-button").addEventListener("click", openFilters);
+document.getElementById("filters-button").addEventListener("click", guarded(openFilters, () => status(SOMETHING_FAILED)));
 // Cancel is not a submit button, so that Enter in a text field saves the filters.
 document.getElementById("filters-cancel").addEventListener("click", () => dialog.close("cancel"));
 

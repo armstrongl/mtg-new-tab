@@ -12,6 +12,7 @@ import { createStore, KEYS } from "./store.js";
 import { listTint } from "./tint.js";
 import { mountSyncPanel } from "./sync-panel.js";
 import { scryfallUrl } from "./urls.js";
+import { guarded, SOMETHING_FAILED } from "./guard.js";
 
 const store = createStore(chrome.storage.local);
 const index = document.getElementById("list-index");
@@ -42,10 +43,19 @@ async function renderBackupWhen() {
 
 const announce = document.getElementById("announce");
 
-/** Draws the page again, and keeps the keyboard focus where it was. */
-function render() {
-  return keepFocus(document.body, drawPage);
+/** Says on the page that a change or a redraw failed. The next draw removes it. */
+function failed() {
+  detail.querySelector(".page-error")?.remove();
+  detail.prepend(h("p", { class: "error page-error", role: "alert" }, SOMETHING_FAILED));
 }
+
+/** A list handler that says when storage or the service worker fails. */
+const safe = (fn) => guarded(fn, failed);
+/** A backup handler, which says so in the Backup section. */
+const safeBackup = (fn) => guarded(fn, () => { backupStatus.textContent = SOMETHING_FAILED; });
+
+/** Draws the page again, and keeps the keyboard focus where it was. */
+const render = safe(() => keepFocus(document.body, drawPage));
 
 async function drawPage() {
   renderBackupWhen();
@@ -93,12 +103,12 @@ function renderList(list) {
   detail.append(
     h("form", {
       class: "inline-form",
-      "on:submit": async (e) => {
+      "on:submit": safe(async (e) => {
         e.preventDefault();
         if (!nameInput.value.trim()) return;
         await store.changeList(list.id, (l) => renameList(l, nameInput.value));
         render();
-      },
+      }),
     }, nameInput, h("button", { type: "submit" }, "Rename")),
     h("p", { class: "actions" },
       h("button", {
@@ -116,12 +126,12 @@ function renderList(list) {
       }, "Copy for Arena"),
       h("button", {
         type: "button", class: "danger",
-        "on:click": async () => {
+        "on:click": safe(async () => {
           if (!confirm(`Delete the list "${list.name}"? Its cards are removed too.`)) return;
           await store.deleteList(list.id);
           selectedId = null;
           render();
-        },
+        }),
       }, "Delete list"),
       copyStatus),
     arena,
@@ -134,7 +144,7 @@ function renderList(list) {
 
   const rows = sortEntries(list.entries, "name").map((entry) => {
     // Each change starts from the saved list, so quick clicks all count.
-    const change = async (by) => {
+    const change = safe(async (by) => {
       const next = await store.changeList(list.id, (l) => {
         const saved = l.entries.find((e) => e.id === entry.id);
         return saved ? updateEntry(l, entry.id, { quantity: Math.max(1, saved.quantity + by) }) : l;
@@ -142,7 +152,7 @@ function renderList(list) {
       const now = next?.entries.find((e) => e.id === entry.id);
       if (now) announce.textContent = `${now.quantity} ${now.quantity === 1 ? "copy" : "copies"} of ${entry.card.name}.`;
       render();
-    };
+    });
     // A card from a backup or a sync file can carry any address. Use only Scryfall's.
     const thumb = scryfallUrl(entry.card.images?.[0]?.small);
     const link = scryfallUrl(entry.card.scryfallUri);
@@ -165,17 +175,17 @@ function renderList(list) {
         }, "+")),
       h("button", {
         type: "button", class: "link",
-        "on:click": async () => {
+        "on:click": safe(async () => {
           await store.changeList(list.id, (l) => removeEntry(l, entry.id));
           announce.textContent = `Removed ${entry.card.name}.`;
           render();
-        },
+        }),
       }, "Remove"));
   });
   detail.append(h("ul", { class: "entries" }, rows));
 }
 
-document.getElementById("new-list-form").addEventListener("submit", async (e) => {
+document.getElementById("new-list-form").addEventListener("submit", safe(async (e) => {
   e.preventDefault();
   const input = /** @type {HTMLInputElement} */ (document.getElementById("new-list-input"));
   if (!input.value.trim()) return;
@@ -184,9 +194,9 @@ document.getElementById("new-list-form").addEventListener("submit", async (e) =>
   input.value = "";
   selectedId = list.id;
   render();
-});
+}));
 
-document.getElementById("export-backup").addEventListener("click", async () => {
+document.getElementById("export-backup").addEventListener("click", safeBackup(async () => {
   const backup = await store.exportBackup();
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -194,7 +204,7 @@ document.getElementById("export-backup").addEventListener("click", async () => {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   backupStatus.textContent = "Backup downloaded.";
   renderBackupWhen();
-});
+}));
 
 /** @type {import("../lib/export.js").Backup|null} */
 let pending = null;
@@ -224,7 +234,7 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
   if (file) importFile(file);
 });
 
-importDialog.addEventListener("close", async () => {
+importDialog.addEventListener("close", safeBackup(async () => {
   const mode = importDialog.returnValue;
   if (!pending || (mode !== "merge" && mode !== "replace")) return;
   await store.importBackup(pending, mode);
@@ -232,10 +242,10 @@ importDialog.addEventListener("close", async () => {
   if (mode === "replace") await send({ type: MESSAGES.filtersChanged });
   backupStatus.textContent = mode === "replace" ? "Backup imported. Your data is now the file's data." : "Backup merged.";
   render();
-});
+}));
 
 /** Reads a backup file from the computer, then asks Merge or Replace. */
-async function importFile(file) {
+const importFile = safeBackup(async (file) => {
   let parsed;
   try {
     parsed = JSON.parse(await file.text());
@@ -243,8 +253,8 @@ async function importFile(file) {
     backupStatus.textContent = "That file isn't a backup. Choose a .json backup from this extension or Cascade.";
     return;
   }
-  offerImport(parsed, backupStatus);
-}
+  await offerImport(parsed, backupStatus);
+});
 
 // A backup file dropped anywhere on the page.
 document.addEventListener("dragover", (e) => {

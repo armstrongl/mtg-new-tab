@@ -78,3 +78,15 @@ test("a backup's card links and images to other sites don't show", async () => {
   assert.equal(await row.locator("img").count(), 0, "no image from another host");
   // after() also checks that the page made no request to tracker.example.
 });
+
+test("when saving fails, the page says so instead of doing nothing", async () => {
+  await page.evaluate(() => {
+    chrome.storage.local.set = () => Promise.reject(new Error("QUOTA_BYTES quota exceeded"));
+  });
+  await page.getByLabel("New list").fill("Won't save");
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("alert").getByText("Something went wrong. Reload the page and try again.").waitFor();
+  // The page logs the failure on purpose. Only that error may be in the log.
+  assert.ok(app.log.errors.length > 0 && app.log.errors.every((e) => /QUOTA_BYTES/.test(e)), app.log.errors.join("\n"));
+  app.log.errors.length = 0;
+});
