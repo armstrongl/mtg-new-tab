@@ -2,7 +2,7 @@
 // a summary before an import, and dropping a file on the page.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { launch } from "./harness.js";
+import { fixture, launch } from "./harness.js";
 
 let app;
 let page;
@@ -51,4 +51,30 @@ test("dropping a backup file on the page shows what Merge and Replace will do", 
   await dialog.getByText("Merge adds 1 list. Replace keeps only the file's 2 lists.").waitFor();
   await dialog.getByRole("button", { name: "Merge" }).click();
   await page.getByRole("button", { name: /Dropped list/ }).waitFor();
+});
+
+test("a backup's card links and images to other sites don't show", async () => {
+  const backup = await page.evaluate(async (raw) => {
+    const { createStore } = await import("./src/ext/store.js");
+    const { makeSnapshot } = await import("./src/lib/cards.js");
+    const { addCard, createList } = await import("./src/lib/lists.js");
+    const card = makeSnapshot(raw, new Date().toISOString());
+    card.scryfallUri = "https://evil.example/card";
+    card.images = [{ small: "https://tracker.example/pixel.png", normal: null, large: null }];
+    const b = await createStore(chrome.storage.local).exportAll();
+    b.lists.push(addCard(createList("Crafted list"), card));
+    return { text: JSON.stringify(b), name: card.name };
+  }, fixture("card-normal"));
+  await page.evaluate((text) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], "backup.json", { type: "application/json" }));
+    document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, backup.text);
+  await page.getByRole("dialog", { name: "Import backup" }).getByRole("button", { name: "Merge" }).click();
+  await page.getByRole("button", { name: /Crafted list/ }).click();
+  const row = page.locator(".entry", { hasText: backup.name });
+  await row.waitFor();
+  assert.equal(await row.getByRole("link").count(), 0, "no link to another site");
+  assert.equal(await row.locator("img").count(), 0, "no image from another host");
+  // after() also checks that the page made no request to tracker.example.
 });

@@ -11,6 +11,7 @@ import { MESSAGES, send } from "./messages.js";
 import { createStore, KEYS } from "./store.js";
 import { listTint } from "./tint.js";
 import { mountSyncPanel } from "./sync-panel.js";
+import { scryfallUrl } from "./urls.js";
 
 const store = createStore(chrome.storage.local);
 const index = document.getElementById("list-index");
@@ -142,11 +143,13 @@ function renderList(list) {
       if (now) announce.textContent = `${now.quantity} ${now.quantity === 1 ? "copy" : "copies"} of ${entry.card.name}.`;
       render();
     };
-    const thumb = entry.card.images[0]?.small;
+    // A card from a backup or a sync file can carry any address. Use only Scryfall's.
+    const thumb = scryfallUrl(entry.card.images?.[0]?.small);
+    const link = scryfallUrl(entry.card.scryfallUri);
     return h("li", { class: "entry" },
       thumb ? h("img", { src: thumb, alt: "", width: "73", height: "102", loading: "lazy" }) : h("span", { class: "thumb-empty" }),
       h("span", { class: "entry-name" },
-        h("a", { href: entry.card.scryfallUri, target: "_blank", rel: "noopener" }, entry.card.name),
+        link ? h("a", { href: link, target: "_blank", rel: "noopener" }, entry.card.name) : h("span", {}, entry.card.name),
         h("span", { class: "meta" }, entry.card.typeLine)),
       h("span", { class: "qty" },
         h("button", {
