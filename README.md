@@ -52,7 +52,7 @@ Select **Lists** on the new tab page, or select the extension's button in the Ch
 
 - Add, rename, and delete lists.
 - Change the number of copies of a card with **−** and **+**, or remove a card.
-- Select **Copy for Arena** to copy the list as MTG Arena import text. In MTG Arena, go to **Decks**, then select **Import**.
+- Select **Copy for Arena** to copy the list as MTG Arena import text. In MTG Arena, go to **Decks**, then select **Import**. The deck gets the list's name. A collection exports too, with all its cards in the main deck. The maybe section is never exported.
 
 ### Back up your lists
 
@@ -117,6 +117,8 @@ From [Scryfall's API documentation](https://scryfall.com/docs/api) and [rate lim
 
 The files in `src/lib/` are copies of modules from [Cascade](https://github.com/armstrongl/scryfall-app) (commit `83102c5`): the query builder, the Scryfall request queue, random draws, card snapshots, lists, and backups. Each file names its source in its first line. The two apps do not share code automatically. When you fix a bug in one copy, copy the fix to the other app too. Keep changes to `src/lib/` small, so that the copies stay easy to compare.
 
+`src/lib/export.js` and `src/lib/browse.js` come from a later commit, `5f462da` (Deckseed main on 10 December 2026), which has [PR #95](https://github.com/armstrongl/scryfall-app/pull/95) (the list name in the Arena text) and [PR #96](https://github.com/armstrongl/scryfall-app/pull/96) (`loadMessage()`, which the extension does not use). The other files in `src/lib/` are the same at both commits, except `APP_NAME`.
+
 `src/lib/config.js` has two changes from Cascade: `APP_NAME` is the extension's name, and a comment says why `APP_ID` stays `card-discovery` (backups must move between the two apps).
 
 The GitHub sync files come from the same Cascade commit. `src/lib/github.js` and `src/lib/sync.js` have no changes. `src/lib/sync-cycle.js` is Cascade's `src/storage/sync.js`; it sits in `src/lib` here, so its three imports start with `./` instead of `../`. The extension's store (`src/ext/store.js`) gives the sync cycle the same functions as Cascade's storage, so the cycle runs unchanged.
@@ -129,7 +131,7 @@ The extension has no build step and no dependencies. You need [Node.js](https://
 npm test
 ```
 
-The tests in `tests/lib/` are Cascade's tests for the copied modules, from Cascade commit `83102c5`, with only the import paths changed. The tests that need Cascade's own storage, stats, or links modules stay in Cascade. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, sync, the color palettes, mana symbols, the details panel, and checks on the manifest and the pages. The saved Scryfall and GitHub responses in `tests/fixtures/` come from Cascade.
+The tests in `tests/lib/` are Cascade's tests for the copied modules, from Cascade commit `83102c5` (`tests/lib/export.test.js` and `tests/lib/browse.test.js` from `5f462da`), with only the import paths changed. The tests that need Cascade's own storage, stats, or links modules stay in Cascade. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, sync, the color palettes, mana symbols, the details panel, and checks on the manifest and the pages. The saved Scryfall and GitHub responses in `tests/fixtures/` come from Cascade.
 
 The browser tests in `tests/ui/` load the unpacked extension in Chromium with [Playwright](https://playwright.dev), which is a dev dependency for these tests only. They answer Scryfall and GitHub requests with saved responses, and they fail if any request leaves the browser, so they send nothing to Scryfall or GitHub.
 
