@@ -157,6 +157,8 @@ To save a screenshot of each page from the design tests, set `SHOTS` to a folder
 
 Chrome can't show its permission prompt in an automated browser, so the sync tests load a copy of the extension where GitHub access is already granted.
 
+GitHub Actions runs `npm test` and `npm run test:ui` on each pull request (`.github/workflows/tests.yml`). The UI tests use Chromium's new headless mode, so the runner needs no display.
+
 The script that made the icons (`scripts/make-icons.py`) is not in this repository.
 
 To change the extension's name, change `APP_NAME` in `src/lib/config.js`, `name` and `short_name` in `manifest.json`, the title in `lists.html`, and the heading of this file.
