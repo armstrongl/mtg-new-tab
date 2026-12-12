@@ -55,9 +55,11 @@ If the card is already in a list, the page says which list.
 
 Select **Lists** on the new tab page, or select the extension's button in the Chrome toolbar. On the **Your lists** page you can:
 
-- Add, rename, and delete lists.
+- Add, rename, and delete lists. Before the page deletes a list, it asks you to confirm.
 - Change the number of copies of a card with **−** and **+**, or remove a card.
-- Select **Copy for Arena** to copy the list as MTG Arena import text. In MTG Arena, go to **Decks**, then select **Import**. The deck gets the list's name. A collection exports too, with all its cards in the main deck. The maybe section is never exported.
+- Select **Copy for Arena** to copy the list as MTG Arena import text. In MTG Arena, go to **Decks**, then select **Import**. The deck gets the list's name. A collection exports too, with all its cards in the main deck. The maybe section is never exported. If Chrome can't copy the text, the page shows it so that you can copy it yourself.
+
+Each list in the index shows its number of cards and a colored dot. The dot and the page color come from the color identity that most cards in the list have.
 
 ### Back up your lists
 
@@ -65,8 +67,8 @@ Lists are kept in Chrome's storage for this extension on this computer. If you r
 
 To restore a backup, select **Import backup**, or drop the backup file on the **Your lists** page. Before anything changes, the page says what each choice will do, for example "Merge adds 2 lists and updates 1 list."
 
-- **Merge** adds the file's lists. If a list is in both places, the newer copy stays. Your filters stay as they are.
-- **Replace** deletes your lists and history and uses the data in the file, filters included.
+- **Merge** adds the file's lists and history. If a list is in both places, the newer copy stays. If a list was deleted on this computer or in the file, and nobody changed it after the delete, it stays deleted. Your filters stay as they are.
+- **Replace** deletes your lists and history and uses the data in the file, filters included. When sync is on, the file's data also replaces the data on GitHub: the lists that Replace removes are deleted on each computer that syncs.
 
 The backup file has the same format as a [Cascade](https://github.com/armstrongl/scryfall-app) backup. Cascade is now named Deckseed. Its repository, sync file and backup format did not change, so everything in this file that says Cascade is true for Deckseed too. You can import an extension backup into Cascade, and a Cascade backup into the extension. The extension does not use Cascade's presets, but it keeps them, so they are in the next backup too.
 
