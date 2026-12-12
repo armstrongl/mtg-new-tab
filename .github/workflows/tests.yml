@@ -1,0 +1,53 @@
+# Runs the unit tests and the browser (UI) tests on each pull request.
+#
+# The UI tests load the unpacked extension in Chromium with Playwright, in
+# Chromium's new headless mode (channel "chromium" in tests/ui/harness.js),
+# so the runner needs no display. The tests answer Scryfall and GitHub
+# requests with saved responses and block every other request, so a run
+# sends nothing to Scryfall or GitHub.
+#
+# Actions are pinned to commit SHAs. The tag each SHA came from is in the
+# comment beside it.
+
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - run: npm test
+
+  ui:
+    name: UI tests in Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      # package.json pins Playwright to one exact version.
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
