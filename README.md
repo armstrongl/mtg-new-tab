@@ -159,7 +159,12 @@ Chrome can't show its permission prompt in an automated browser, so the sync tes
 
 GitHub Actions runs `npm test` and `npm run test:ui` on each pull request (`.github/workflows/tests.yml`). The UI tests use Chromium's new headless mode, so the runner needs no display.
 
-The script that made the icons (`scripts/make-icons.py`) is not in this repository.
+To change the icons, edit `scripts/make-icons.py`, then run it from the repository root. It needs [Pillow](https://pypi.org/project/pillow/). The script that made the first icons was not committed, so this script draws the same design from shapes measured from those icons. Its output is very close to the committed icons but not identical. To compare the two without writing any files, use `--check`.
+
+```sh
+python3 scripts/make-icons.py
+python3 scripts/make-icons.py --check
+```
 
 To change the extension's name, change `APP_NAME` in `src/lib/config.js`, `name` and `short_name` in `manifest.json`, the title in `lists.html`, and the heading of this file.
 
