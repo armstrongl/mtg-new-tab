@@ -1,4 +1,4 @@
-// Copied from Cascade (github.com/armstrongl/scryfall-app), src/browse.js at commit 83102c5.
+// Copied from Cascade (github.com/armstrongl/scryfall-app), src/browse.js at commit 5f462da.
 // Keep changes here small, so fixes can move between the two apps. See README.md.
 // "Browse all": every card that matches a query, page by page, in the
 // order the user picks. Pure module. Scryfall sends up to 175 cards a page.
@@ -78,4 +78,21 @@ export function mergePage(state, list) {
     hasMore: list.has_more === true,
     nextPage: state.nextPage + 1,
   };
+}
+
+/**
+ * The one message a screen reader hears when a Browse load ends. A first
+ * page says how many cards show. Load more says how many cards came.
+ * @param {{before: number, shown: number, total: number|null}} counts
+ *   before: cards shown before the load. shown: cards shown after it.
+ */
+export function loadMessage({ before, shown, total }) {
+  const n = (x) => new Intl.NumberFormat().format(x);
+  const of = typeof total === "number" ? ` of ${n(total)}` : "";
+  if (before === 0) {
+    const count = typeof total === "number" ? total : shown;
+    return `Showing ${n(shown)}${of} ${count === 1 ? "card" : "cards"}.`;
+  }
+  const added = shown - before;
+  return `Loaded ${n(added)} more ${added === 1 ? "card" : "cards"}, ${n(shown)}${of} shown.`;
 }
