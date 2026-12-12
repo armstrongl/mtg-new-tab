@@ -59,7 +59,9 @@ Select **Lists** on the new tab page, or select the extension's button in the Ch
 - Change the number of copies of a card with **−** and **+**, or remove a card.
 - Select **Copy for Arena** to copy the list as MTG Arena import text. In MTG Arena, go to **Decks**, then select **Import**. The deck gets the list's name. A collection exports too, with all its cards in the main deck. The maybe section is never exported. If Chrome can't copy the text, the page shows it so that you can copy it yourself.
 
-Each list in the index shows its number of cards and a colored dot. The dot and the page color come from the color identity that most cards in the list have.
+Each list in the column of lists shows its number of cards and a colored dot. The dot and the page color come from the color identity that most cards in the list have.
+
+If a change fails, for example because Chrome's storage is full or the extension stopped, the page says "Something went wrong. Reload the page and try again."
 
 ### Back up your lists
 
@@ -80,7 +82,7 @@ Sync keeps your lists and filters in a private GitHub repository that you own, s
 2. On the **Your lists** page, under **Sync with GitHub**, enter the repository as account/name.
 3. Select **Create a token**. GitHub opens with a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) filled in. Under **Repository access**, choose only your repository, then select **Generate token**.
 4. Paste the token into **Token**, then select **Connect**.
-5. Chrome asks if the extension can read and change your data on `api.github.com`. Select **Allow**.
+5. Chrome asks if the extension can read and change your data on `api.github.com`. Select **Allow**. If the extension already has this access, Chrome does not ask again. If you select **Deny**, the extension does not connect: select **Connect** again, then select **Allow**.
 
 How sync works:
 
@@ -100,6 +102,8 @@ The extension sends Scryfall your filters as a search query, to get random cards
 If you turn on sync, the extension sends your lists, Cascade's presets, and your filters to your own private repository on [GitHub](https://github.com). When you select **Export to GitHub**, it also sends a full backup there, with your history. It sends GitHub nothing else.
 
 The extension asks Chrome for two permissions: `storage`, and access to `https://api.scryfall.com`. Access to `https://api.github.com` is optional: Chrome asks for it only when you select **Connect**, and **Disconnect** gives it back.
+
+A card in an imported backup or in a sync file can hold any text in its link and image fields. So the **Your lists** page shows a card's link and image only when the address uses `https` and is on `scryfall.com`, `scryfall.io`, or one of their subdomains.
 
 ## How it works
 
