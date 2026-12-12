@@ -31,15 +31,16 @@ You can use the pages with a keyboard and a screen reader. Mana symbols and form
 ### Set the filters
 
 1. Select **Filters** at the top of the new tab page.
-2. Choose a **Preset**, or set the filters yourself:
+2. Choose a **Preset** (**Any card**, **Arena Standard**, **Arena Brawl**, or **Commander**), or set the filters yourself:
    - **Legal in**: a format, such as Standard, Pioneer, or Commander.
    - **Game**: MTG Arena, Magic Online, or paper.
-   - **Colors** and **Color match**: when you tick a color, the match changes to **At least these colors**, or to **At most these colors** when you use color identity. You can change it. **Any color** with no colors ticked shows cards of every color, colorless cards included.
+   - **Colors** and **Color match**: the match can be **Any color**, **Exactly these colors**, **At least these colors**, or **At most these colors**. When you tick a color, the match changes to **At least these colors**, or to **At most these colors** when you use color identity. You can change it. **Any color** with no colors ticked shows cards of every color, colorless cards included. Tick **Colorless** to show only colorless cards.
    - **Use color identity**: count the colors in the rules text too, as Commander and Brawl do. Formats that use color identity turn this on for you.
    - **Card types**, **Type line contains**, **Mana value**, and **Rarity**.
    - **Scryfall search**: any [Scryfall search syntax](https://scryfall.com/docs/syntax). It is added to the other filters.
+   - **Leave out rebalanced Alchemy cards**: do not show the Alchemy versions of cards that Wizards of the Coast rebalanced for MTG Arena. The **Arena Standard** preset turns this on.
 3. Read **Cards shown** to check the filters. Select **Open on Scryfall** to see every card that matches.
-4. Select **Save filters**.
+4. Select **Save filters**, or press Enter in a box where you type.
 
 The text at the top of the new tab page shows your filters in plain words.
 
