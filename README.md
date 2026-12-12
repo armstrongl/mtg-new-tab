@@ -107,11 +107,12 @@ A card in an imported backup or in a sync file can hold any text in its link and
 
 ## How it works
 
-- **New tab page** (`newtab.html`, `src/ext/newtab.js`): shows the card, the details panel, the Save form, and the Filters dialog. `src/ext/card-details.js` turns legalities, the release date, and stats into words, and `src/ext/mana.js` reads mana symbols such as `{G}` and `{T}` so the page can draw them as pips.
-- **Lists page** (`lists.html`, `src/ext/lists-page.js`): lists, Arena text, and backups.
-- **Service worker** (`background.js`, `src/ext/card-source.js`): gets the cards. All tabs share its one request queue, so the extension keeps to Scryfall's rate limits when many tabs open. It keeps two cards ready for the current filters, so a new tab shows a card at once. When the filters change, it drops those cards.
+- **New tab page** (`newtab.html`, `src/ext/newtab.js`): shows the card, the details panel, the Save form, and the Filters dialog. `src/ext/card-details.js` turns legalities, the release date, and stats into words, and `src/ext/mana.js` reads mana symbols such as `{G}` and `{T}` so the page can draw them as pips. `src/ext/filters-form.js` is the Filters dialog, and `src/ext/presets.js` has its presets.
+- **Lists page** (`lists.html`, `src/ext/lists-page.js`): lists, Arena text, and backups. `src/ext/backup-info.js` says what Merge and Replace will do, and `src/ext/urls.js` accepts only Scryfall addresses for card links and images.
+- **Service worker** (`background.js`, `src/ext/card-source.js`): gets the cards. All tabs share its one request queue, so the extension keeps to Scryfall's rate limits when many tabs open. It keeps two cards ready for the current filters, so a new tab shows a card at once. When the filters change, it drops those cards. `src/ext/pause.js` keeps Scryfall's 429 pause in session storage.
 - **Saved data** (`src/ext/store.js`): filters, lists, history, settings, and the sync connection in `chrome.storage.local`.
-- **Sync** (`src/ext/sync.js`, `src/ext/sync-panel.js`): runs in the service worker. Lists sync with Cascade's sync cycle (`src/lib/sync-cycle.js`); filters sync in their own file.
+- **Sync** (`src/ext/sync.js`): runs in the service worker. Lists sync with Cascade's sync cycle (`src/lib/sync-cycle.js`); filters sync in their own file. `src/ext/sync-panel.js` is the **Sync with GitHub** section of the Lists page, and `src/ext/github-permission.js` asks Chrome for access to GitHub.
+- **Page helpers**: `src/ext/messages.js` names the messages between the pages and the service worker. `src/ext/dom.js` makes page elements and always adds card data as text, never as HTML. `src/ext/guard.js` shows a message on the page when a handler fails.
 - **Design** (`tints.css`, `styles.css`, `src/ext/tint.js`): seven color palettes, one for each color identity, in light and dark mode. The fonts in `fonts/` are [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Manrope](https://github.com/sharanda/manrope), under the SIL Open Font License.
 
 ### Scryfall rules that the code follows
@@ -142,7 +143,7 @@ The extension has no build step and no dependencies. You need [Node.js](https://
 npm test
 ```
 
-The tests in `tests/lib/` are Cascade's tests for the copied modules, from Cascade commit `83102c5` (`tests/lib/export.test.js` and `tests/lib/browse.test.js` from `5f462da`), with only the import paths changed. The tests that need Cascade's own storage, stats, or links modules stay in Cascade. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, sync, the color palettes, mana symbols, the details panel, and checks on the manifest and the pages. The saved Scryfall and GitHub responses in `tests/fixtures/` come from Cascade.
+The tests in `tests/lib/` are Cascade's tests for the copied modules, from Cascade commit `83102c5` (`tests/lib/export.test.js` and `tests/lib/browse.test.js` from `5f462da`), with only the import paths changed. The tests that need Cascade's own storage, stats, or links modules stay in Cascade. The tests in `tests/ext/` cover the extension: saved data, the card buffer, the 429 pause, presets, sync, the color palettes, mana symbols, the details panel, the Filters form, the import summary, the GitHub permission request, the failure message, the Scryfall address check, and checks on the manifest and the pages. The saved Scryfall and GitHub responses in `tests/fixtures/` come from Cascade.
 
 The browser tests in `tests/ui/` load the unpacked extension in Chromium with [Playwright](https://playwright.dev), which is a dev dependency for these tests only. They answer Scryfall and GitHub requests with saved responses, and they fail if any request leaves the browser, so they send nothing to Scryfall or GitHub.
 
