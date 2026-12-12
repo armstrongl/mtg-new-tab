@@ -1,4 +1,4 @@
-// Cascade's tests/export.test.js (commit 83102c5), without the test that
+// Cascade's tests/export.test.js (commit 5f462da), without the test that
 // needs Cascade's storage. tests/ext/store.test.js covers the extension's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,17 +20,46 @@ function sampleDeck(clock = fakeClock()) {
   return list;
 }
 
-test("Arena text: main, then Sideboard, without maybe", () => {
+// The About block with a Name line is the deck name form in the MTG Arena
+// announcement of 19 February 2024:
+// https://magic.wizards.com/en/news/mtg-arena/mtg-arena-announcements-february-19-2024
+test("Arena text: the name in an About block, then Deck, then Sideboard, without maybe", () => {
   assert.equal(
     arenaText(sampleDeck()),
-    "4 Llanowar Elves\n2 Delver of Secrets\n\nSideboard\n1 Fire\n3 Shatterskull Smashing",
+    "About\nName Deck\n\nDeck\n4 Llanowar Elves\n2 Delver of Secrets\n\nSideboard\n1 Fire\n3 Shatterskull Smashing",
   );
 });
 
 test("Arena text with no sideboard has no Sideboard line", () => {
   const clock = fakeClock();
   const list = addCard(createList("D", "deck", clock), snap("card-normal"), { quantity: 4 }, clock);
-  assert.equal(arenaText(list), "4 Llanowar Elves");
+  assert.equal(arenaText(list), "About\nName D\n\nDeck\n4 Llanowar Elves");
+});
+
+test("Arena text keeps the list name on one line", () => {
+  const clock = fakeClock();
+  const list = addCard(createList("Mono-Red\n  Aggro\t2", "deck", clock), snap("card-normal"), { quantity: 4 }, clock);
+  assert.equal(arenaText(list), "About\nName Mono-Red Aggro 2\n\nDeck\n4 Llanowar Elves");
+});
+
+test("Arena text adds up two printings of one card in a deck section to one line", () => {
+  const clock = fakeClock();
+  let list = createList("D", "deck", clock);
+  list = addCard(list, snap("card-normal"), { quantity: 2 }, clock);
+  list = addCard(list, snap("card-normal", { scryfallId: "another-printing" }), { quantity: 2 }, clock);
+  assert.equal(list.entries.length, 2);
+  assert.equal(arenaText(list), "About\nName D\n\nDeck\n4 Llanowar Elves");
+});
+
+test("Arena text for a collection: every card except maybe as main deck lines, added up by name", () => {
+  const clock = fakeClock();
+  let list = createList("Binder", "collection", clock, "brawl");
+  list = addCard(list, snap("card-legendary"), { section: "commander" }, clock);
+  list = addCard(list, snap("card-normal"), { quantity: 2 }, clock);
+  list = addCard(list, snap("card-normal"), { quantity: 1, section: "sideboard" }, clock);
+  list = addCard(list, snap("card-flyer"), { section: "sideboard" }, clock);
+  list = addCard(list, snap("card-basic-land"), { quantity: 9, section: "maybe" }, clock);
+  assert.equal(arenaText(list), "About\nName Binder\n\nDeck\n1 Krenko, Mob Boss\n3 Llanowar Elves\n1 Serra Angel");
 });
 
 test("backup file name", () => {
@@ -118,7 +147,7 @@ test("Arena text for Brawl: Commander block, then Deck", () => {
   list = addCard(list, snap("card-legendary"), { section: "commander" }, clock);
   list = addCard(list, snap("card-normal"), {}, clock);
   list = addCard(list, snap("card-basic-land"), { quantity: 98 }, clock);
-  assert.equal(arenaText(list), "Commander\n1 Krenko, Mob Boss\n\nDeck\n1 Llanowar Elves\n98 Forest");
+  assert.equal(arenaText(list), "About\nName Brawl\n\nCommander\n1 Krenko, Mob Boss\n\nDeck\n1 Llanowar Elves\n98 Forest");
 });
 
 test("other bad files are rejected with reasons", () => {
@@ -176,5 +205,5 @@ test("a Standard deck exports in Standard shape even with a leftover commander e
   list = addCard(list, snap("card-legendary"), { section: "commander" }, clock);
   list = addCard(list, snap("card-normal"), { quantity: 4 }, clock);
   list = addCard(list, snap("card-flyer"), { section: "sideboard" }, clock);
-  assert.equal(arenaText(list), "4 Llanowar Elves\n\nSideboard\n1 Serra Angel");
+  assert.equal(arenaText(list), "About\nName D\n\nDeck\n4 Llanowar Elves\n\nSideboard\n1 Serra Angel");
 });

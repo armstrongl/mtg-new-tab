@@ -1,4 +1,4 @@
-// Copied from Cascade (github.com/armstrongl/scryfall-app), src/export.js at commit 83102c5.
+// Copied from Cascade (github.com/armstrongl/scryfall-app), src/export.js at commit 5f462da.
 // Keep changes here small, so fixes can move between the two apps. See README.md.
 // Arena text export, JSON backup, and import checks. Pure module.
 
@@ -58,27 +58,40 @@ export function defaultSettings() {
 }
 
 /**
- * MTG Arena import text. Standard: main deck lines, then a Sideboard block.
- * Brawl formats: a Commander block, then a Deck block, and no sideboard. The
- * "maybe" section is never exported.
+ * MTG Arena import text. It starts with an About block that names the deck,
+ * the form in the MTG Arena announcement of 19 February 2024:
+ * https://magic.wizards.com/en/news/mtg-arena/mtg-arena-announcements-february-19-2024
+ * Standard: a Deck block, then a Sideboard block. Brawl formats: a Commander
+ * block, then a Deck block, and no sideboard. A collection: every card in a
+ * Deck block. The "maybe" section is never exported.
  * @param {CardList} list
  */
 export function arenaText(list) {
-  const lines = (section) =>
-    list.entries.filter((e) => e.section === section).map((e) => `${e.quantity} ${e.card.frontName}`);
-  const main = lines("main");
-  const side = lines("sideboard");
-  const commander = lines("commander");
+  const lines = (sections) => {
+    // Cards with the same front name add up to one line.
+    const counts = new Map();
+    for (const e of list.entries) {
+      if (sections.includes(e.section)) counts.set(e.card.frontName, (counts.get(e.card.frontName) ?? 0) + e.quantity);
+    }
+    return [...counts].map(([name, quantity]) => `${quantity} ${name}`);
+  };
+  const name = String(list.name ?? "").replace(/\s+/g, " ").trim();
+  const out = ["About", `Name ${name}`, ""];
+  if (list.kind !== "deck") {
+    out.push("Deck", ...lines(["commander", "main", "sideboard"]));
+    return out.join("\n");
+  }
   // The layout follows the deck's format. A Standard deck never exports a
   // Commander block, even if it still has a commander entry.
   if (isBrawlFormat(list.format)) {
-    const out = [];
+    const commander = lines(["commander"]);
     if (commander.length > 0) out.push("Commander", ...commander, "");
     // Brawl decks have no sideboard, so the sideboard is not exported.
-    out.push("Deck", ...main);
+    out.push("Deck", ...lines(["main"]));
     return out.join("\n");
   }
-  const out = [...main];
+  out.push("Deck", ...lines(["main"]));
+  const side = lines(["sideboard"]);
   if (side.length > 0) out.push("", "Sideboard", ...side);
   return out.join("\n");
 }
