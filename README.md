@@ -20,9 +20,13 @@ To get a new version, pull the changes, then select the reload button on the ext
 
 ### See a random card
 
-Each new tab shows one card that matches your filters. With no filters, any card can come up. The card sits on the left, with the artist's name under it. A panel on the right shows the card's set and rarity, its name and mana cost, its type line, rules text, flavor text, and power and toughness (or loyalty or defense). Under those, **Formats** shows where the card is legal: a green dot for legal, amber for restricted, and red for banned or not legal. Legal formats come first. The panel ends with the card's release date.
+Each new tab shows one card that matches your filters. With no filters, any card can come up. The card sits on the left, with the artist's name under it. A panel on the right shows the card's set and rarity, its name and mana cost, its type line, rules text, flavor text, and power and toughness (or loyalty or defense). Under those, **Formats** shows where the card is legal: a green dot for legal, amber for restricted, and red for banned or not legal. The formats where you can play the card (legal or restricted) come first. The panel ends with the card's release date.
 
 The page takes a soft color from the card's color identity: white, blue, black, red, green, gold for multicolor cards, or gray for colorless cards. The color comes from the card data, and nothing covers the card image. To see a different card without a new tab, select **Another card**. For a card with two faces, select **Turn over** to see the back. Select the card name to open the card on Scryfall.
+
+If the extension can't get a card, the page says why. Select **Try again** to ask for a card again, or select **Change filters** to open the Filters dialog.
+
+You can use the pages with a keyboard and a screen reader. Mana symbols and format statuses have text for screen readers, and a status line says which card shows. After you select **Another card**, the keyboard focus stays on that button.
 
 ### Set the filters
 
